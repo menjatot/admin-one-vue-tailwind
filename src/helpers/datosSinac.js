@@ -219,9 +219,10 @@ export const validarPreparacion = (borrador = {}, analitica = null) => {
     )
   }
 
-  const observaciones = String(borrador?.observaciones_sinac ?? '').trim()
-  if (cambios.length === 0 && omitidos.length === 0 && observaciones === '') {
-    errores.push(error('general', 'No hay nada que comunicar: ajusta un parámetro, omite uno o añade una observación.'))
+  // La nota interna NO viaja al XML: por sí sola no justifica una preparación,
+  // porque el boletín no llevaría ningún dato distinto del medido.
+  if (cambios.length === 0 && omitidos.length === 0) {
+    errores.push(error('general', 'No hay nada que preparar: ajusta un parámetro o marca uno para no comunicarlo.'))
   }
 
   return { ok: errores.length === 0, errores }

@@ -513,13 +513,14 @@ const anular = async () => {
 
           <label class="block">
             <span class="text-xs font-semibold text-gray-600 dark:text-gray-300">
-              Observaciones para SINAC
+              Nota interna del ajuste
+              <span class="font-normal text-gray-400">(no se envía a SINAC)</span>
             </span>
             <textarea
               v-model="borrador.observaciones_sinac"
               rows="2"
               maxlength="500"
-              placeholder="Texto libre que acompañará al envío"
+              placeholder="Para quien revise la versión después; no viaja en el XML"
               class="mt-1 w-full rounded border border-gray-300 px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-white"
             />
           </label>

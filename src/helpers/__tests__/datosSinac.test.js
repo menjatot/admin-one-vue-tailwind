@@ -137,6 +137,22 @@ describe('aplicarDatosSinac', () => {
     expect(fila.cloro).toBe(0.5)
   })
 
+  it('la nota interna no viaja en los datos de exportación', () => {
+    const [fila] = aplicarDatosSinac(
+      [analitica()],
+      {
+        [String(analitica().id)]: preparacion({
+          estado: 'listo',
+          cloro: '0.75',
+          observaciones_sinac: 'Texto para revisión interna'
+        })
+      }
+    )
+    const serializado = JSON.stringify(fila.sinac)
+    expect(serializado).not.toContain('observaciones')
+    expect(serializado).not.toContain('revisión interna')
+  })
+
   it('es determinista y no comparte referencias entre llamadas', () => {
     const preps = { 21124: preparacion({ cloro: 0.35 }) }
     const a = aplicarDatosSinac([analitica()], preps)
@@ -234,12 +250,14 @@ describe('validarPreparacion', () => {
     expect(r.errores[0].campo).toBe('general')
   })
 
-  it('acepta una observación como único contenido', () => {
+  it('no acepta una observación interna como único contenido', () => {
+    // La observación no se envía en el XML, así que sola no cambia nada del boletín.
     const r = validarPreparacion(
       { motivo_codigo: 'redondeo', observaciones_sinac: 'Se comunica el valor del equipo de reserva.' },
       analitica()
     )
-    expect(r.ok).toBe(true)
+    expect(r.ok).toBe(false)
+    expect(r.errores[0].campo).toBe('general')
   })
 })
 
