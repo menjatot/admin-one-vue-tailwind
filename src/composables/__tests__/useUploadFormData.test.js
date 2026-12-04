@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import useExtractdata from '@/composables/useUploadFormData'
 
-const { exportXMLData } = useExtractdata()
+const { exportXMLData, exportXMLDataDetallado } = useExtractdata()
 
 describe('exportXMLData', () => {
   it('genera XML con cabecera correcta', () => {
@@ -196,5 +196,70 @@ describe('exportXMLData', () => {
     const xml = exportXMLData(analiticas)
     expect(xml).toContain('<ID_TIPO_ANALISIS>99</ID_TIPO_ANALISIS>')
     expect(xml).toContain('<ID_PM>7</ID_PM>')
+  })
+})
+
+describe('exportXMLDataDetallado', () => {
+  const base = {
+    id: 21124,
+    fecha: '2026-12-12',
+    type: 29,
+    punto_muestreo_fk: 4920,
+    cloro: 0.96,
+    cloro_combinado: 0.1,
+    ph: 7.4,
+    turbidez: 0.43,
+    color: 3,
+    olor: 1,
+    sabor: 1
+  }
+
+  it('devuelve el mismo XML que exportXMLData más el detalle', () => {
+    const { xml, detalle } = exportXMLDataDetallado([base])
+    // El COD_MUESTRA_LAB lleva un sufijo aleatorio: se compara el resto
+    const sinCod = (texto) => texto.replace(/LAB\d{8}\d+_\d+/g, 'COD')
+
+    expect(sinCod(xml)).toBe(sinCod(exportXMLData([base])))
+    expect(detalle).toHaveLength(1)
+    expect(detalle[0].id).toBe(21124)
+  })
+
+  it('congela el COD_MUESTRA_LAB que va en el XML', () => {
+    const { xml, detalle } = exportXMLDataDetallado([base])
+
+    expect(detalle[0].cod_muestra_lab).toMatch(/^LAB\d{8}4920_12/)
+    expect(xml).toContain(`<COD_MUESTRA_LAB>${detalle[0].cod_muestra_lab}</COD_MUESTRA_LAB>`)
+  })
+
+  it('recoge los valores tal como se escriben en el boletín', () => {
+    const { detalle } = exportXMLDataDetallado([base])
+
+    expect(detalle[0].valores).toMatchObject({
+      cloro: 1, // 0.96 -> formatDatos -> "1.0"
+      ph: 7.4,
+      turbidez: 0.4,
+      cloro_combinado: 0.1,
+      color: 3,
+      olor: 1,
+      sabor: 1
+    })
+  })
+
+  it('no guarda en el detalle parámetros que no se han emitido', () => {
+    const { detalle } = exportXMLDataDetallado([{ ...base, turbidez: null, type: 28 }])
+
+    expect(detalle[0].valores).not.toHaveProperty('turbidez')
+    expect(detalle[0].valores).not.toHaveProperty('olor')
+    expect(detalle[0].valores).toHaveProperty('cloro')
+  })
+
+  it('genera un detalle por analítica', () => {
+    const { xml, detalle } = exportXMLDataDetallado([
+      base,
+      { ...base, id: 30001, punto_muestreo_fk: 5000 }
+    ])
+
+    expect(detalle.map((d) => d.id)).toEqual([21124, 30001])
+    expect(xml.match(/<BOLETIN_GENERAL>/g)).toHaveLength(2)
   })
 })

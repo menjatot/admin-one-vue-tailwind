@@ -19,9 +19,12 @@ import { useNotifications } from '@/composables/useNotifications';
 import { etiquetaXmlSinac, nombreFicheroSinac, resumenXmlSinac } from '@/helpers/xmlSinacControl';
 import { filtrarExcluidas } from '@/helpers/revisionExport';
 import { registrarXmlSinac } from '@/services/xmlSinac';
+import { getPreparacionesPorAnalitica } from '@/services/datosSinac';
+import { prepararEnvioSinac, registroDeEnvio, hashSha256 } from '@/helpers/envioSinac';
+import ResumenEnvioSinacModal from '@/components/ResumenEnvioSinacModal.vue';
 
 const tablaAnaliticas = ref();
-const { exportXMLData } = useExtractdata();
+const { exportXMLData, exportXMLDataDetallado } = useExtractdata();
 const selectedZona= ref(null);
 const { isAdmin: isAdminRole, isGestor, canExport: canExportAndPrint, isOperario, isVisualizador } = usePermissions();
 // El boletín XML pueden exportarlo administrador y gestor (rol 2)
@@ -99,53 +102,32 @@ watch(() => tablaAnaliticas.value?.filters?.zona, (newZona) => {
 
 
 
-const downloadXML = async (saltarRevision = false, excluidas = []) => {
-  if (!canExportXML.value) return;
-
-  const seleccionBase = (tablaAnaliticas.value?.checkedRows || [])
-    .filter(item => item.type === 28 || item.type === 29);
-  const analiticasSeleccionadas = filtrarExcluidas(seleccionBase, excluidas);
-  if (analiticasSeleccionadas.length === 0) {
-    alert(
-      (excluidas || []).length > 0 && seleccionBase.length > 0
-        ? 'Has excluido todas las analíticas de la selección: no queda ninguna para exportar al XML.'
-        : 'Por favor, seleccione al menos una analítica de tipo Operacional o Rutina para XML.'
-    );
-    return;
-  }
-
-  // Revisión previa: pantalla de incorrectas para poder corregirlas antes de exportar
-  if (saltarRevision !== true) {
-    try {
-      const incorrectas = await getIncorrectas(analiticasSeleccionadas)
-      if (incorrectas.length > 0) {
-        revisionPendiente.value = { reanudar: (idsExcluidos) => downloadXML(true, idsExcluidos) }
-        revisionIncorrectas.value = incorrectas
-        revisionAbierta.value = true
-        return
-      }
-    } catch (e) {
-      console.error('No se pudo comprobar las incorrectas antes de exportar:', e)
-    }
-  }
-
+/**
+ * Genera, descarga y registra el XML de una selección ya preparada.
+ * `filas` lleva los valores que salen (medidos o preparados) y su marca `.sinac`.
+ */
+const guardarYDescargar = async (filas) => {
   // Resumen para el control SINAC: rango real + desglose por zona de abastecimiento
-  const resumen = resumenXmlSinac(analiticasSeleccionadas, {
+  const resumenControl = resumenXmlSinac(filas, {
     resolverPunto: (id) => plantaStore.getPuntosMuestreo.find((p) => p.id === id) || null,
     resolverZona: (id) => plantaStore.getZonas.find((z) => z.id === id) || null
   })
-  const etiqueta = etiquetaXmlSinac(resumen, {
+  const etiqueta = etiquetaXmlSinac(resumenControl, {
     resolverCentro: (id) => plantaStore.getCentrosCoste?.find((cc) => cc.id === id)?.name ?? null
   })
   const nombreFichero = nombreFicheroSinac({
     etiqueta,
-    fechaDesde: resumen.fecha_desde,
-    fechaHasta: resumen.fecha_hasta,
+    fechaDesde: resumenControl.fecha_desde,
+    fechaHasta: resumenControl.fecha_hasta,
     fechaGeneracion: new Date().toISOString()
   })
 
-  const xmlContent = exportXMLData(analiticasSeleccionadas);
-  const blob = new Blob([xmlContent], { type: "application/xml" });
+  const { xml, detalle } = exportXMLDataDetallado(filas)
+  // Huella del fichero tal cual se descarga, para poder demostrar qué se envió.
+  const hashXml = await hashSha256(xml)
+  const registros = registroDeEnvio(filas, detalle, { hashXml })
+
+  const blob = new Blob([xml], { type: "application/xml" });
   const url = window.URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -164,15 +146,104 @@ const downloadXML = async (saltarRevision = false, excluidas = []) => {
     )
     await registrarXmlSinac({
       nombreFichero,
-      resumen,
+      resumen: resumenControl,
       xmlBlob: blob,
-      tecnico: { email: loginStore.userEmail, nombre: operario?.name ?? null }
+      tecnico: { email: loginStore.userEmail, nombre: operario?.name ?? null },
+      analiticas: registros
     })
     notifySuccess(`XML registrado en el control SINAC (pendiente de envío).`, { title: 'Control SINAC' })
   } catch (e) {
     console.error('No se pudo registrar el XML en el control SINAC:', e)
     notifyError('El XML se ha descargado, pero no se pudo registrar en el control SINAC.', { title: 'Control SINAC' })
   }
+};
+
+// Confirmación del envío cuando la selección lleva datos preparados
+const envioSinacAbierto = ref(false)
+const envioSinacPendiente = ref(null)
+
+const confirmarEnvioSinac = async () => {
+  const pend = envioSinacPendiente.value
+  envioSinacAbierto.value = false
+  envioSinacPendiente.value = null
+  if (!pend) return
+  await guardarYDescargar(pend.filas)
+}
+
+const cancelarEnvioSinac = () => {
+  envioSinacAbierto.value = false
+  envioSinacPendiente.value = null
+}
+
+const downloadXML = async (saltarRevision = false, excluidas = [], preparaciones = null) => {
+  if (!canExportXML.value) return;
+
+  const seleccionBase = (tablaAnaliticas.value?.checkedRows || [])
+    .filter(item => item.type === 28 || item.type === 29);
+  const analiticasSeleccionadas = filtrarExcluidas(seleccionBase, excluidas);
+  if (analiticasSeleccionadas.length === 0) {
+    alert(
+      (excluidas || []).length > 0 && seleccionBase.length > 0
+        ? 'Has excluido todas las analíticas de la selección: no queda ninguna para exportar al XML.'
+        : 'Por favor, seleccione al menos una analítica de tipo Operacional o Rutina para XML.'
+    );
+    return;
+  }
+
+  // Qué valores salen: los preparados mandan sobre los medidos (§3-R3). Si no
+  // se pueden leer las preparaciones, mejor no generar que enviar medidos por error.
+  let indice = preparaciones
+  if (!indice) {
+    try {
+      indice = await getPreparacionesPorAnalitica(analiticasSeleccionadas.map((a) => a.id))
+    } catch (e) {
+      console.error('No se pudieron leer los datos preparados para SINAC:', e)
+      notifyError(
+        'No se han podido comprobar los datos preparados para SINAC. No se genera el XML para no enviar valores medidos por error.',
+        { title: 'Datos para SINAC' }
+      )
+      return
+    }
+  }
+
+  const envio = prepararEnvioSinac(analiticasSeleccionadas, indice)
+
+  // Una preparación desfasada no se envía nunca: se reconfirma o se excluye.
+  if (envio.bloqueadas.length > 0) {
+    const lista = envio.bloqueadas.slice(0, 5).map((a) => `#${a.id}`).join(', ')
+    notifyError(
+      `Hay ${envio.bloqueadas.length} analítica(s) con la preparación desfasada (${lista}). Reconfírmala en «Datos para SINAC» o exclúyela del envío.`,
+      { title: 'Datos para SINAC' }
+    )
+    return
+  }
+
+  // Revisión de incorrectas sobre LOS VALORES QUE VAN A SALIR: si el medido
+  // estaba fuera de rango y el preparado está dentro, no es una incorrecta.
+  if (saltarRevision !== true) {
+    try {
+      const incorrectas = await getIncorrectas(envio.filas)
+      if (incorrectas.length > 0) {
+        revisionPendiente.value = {
+          reanudar: (idsExcluidos) => downloadXML(true, idsExcluidos, indice)
+        }
+        revisionIncorrectas.value = incorrectas
+        revisionAbierta.value = true
+        return
+      }
+    } catch (e) {
+      console.error('No se pudo comprobar las incorrectas antes de exportar:', e)
+    }
+  }
+
+  // Con datos preparados se deja dicho qué se envía antes de descargar
+  if (envio.hayPreparadas) {
+    envioSinacPendiente.value = { filas: envio.filas, resumen: envio.resumen }
+    envioSinacAbierto.value = true
+    return
+  }
+
+  await guardarYDescargar(envio.filas)
 };
 
 const selectedAnaliticasFromTable = computed(() => tablaAnaliticas.value?.checkedRows || []);
@@ -251,6 +322,13 @@ const loadAllAnalyticsForExport = async () => {
         @edit="editarDesdeRevision"
         @confirm="confirmarRevisionXML"
         @cancel="cancelarRevisionXML"
+      />
+
+      <ResumenEnvioSinacModal
+        v-model="envioSinacAbierto"
+        :resumen="envioSinacPendiente?.resumen ?? {}"
+        @confirm="confirmarEnvioSinac"
+        @cancel="cancelarEnvioSinac"
       />
 
       <!-- Dashboard de incidencias -->

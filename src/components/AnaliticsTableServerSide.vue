@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { mdiChevronDown, mdiChevronLeft, mdiPencil, mdiTrashCan, mdiRefresh, mdiMagnify, mdiLoading, mdiRocket } from '@mdi/js'
+import { mdiChevronDown, mdiChevronLeft, mdiPencil, mdiTrashCan, mdiRefresh, mdiMagnify, mdiLoading, mdiRocket, mdiClipboardEditOutline } from '@mdi/js'
 import TableCheckboxCell from '@/components/TableCheckboxCell.vue'
 import BaseLevel from '@/components/BaseLevel.vue'
 import BaseButtons from '@/components/BaseButtons.vue'
@@ -9,9 +9,11 @@ import BaseIcon from '@/components/BaseIcon.vue'
 import AnaliticsEdit from './AnaliticsEdit.vue'
 import FormAnalitica from './FormAnalitica.vue'
 import CardBoxModal from './CardBoxModal.vue'
+import DatosSinacPanel from './DatosSinacPanel.vue'
 import { usePlantasStore } from '../stores/plantas'
 import { useLoginStore } from '../stores/login'
 import { usePermissions } from '@/composables/usePermissions'
+import { useDatosSinacEstado } from '@/composables/useDatosSinacEstado'
 import { deleteAnalitica, updateAnaliticabyId, supabase } from '@/services/supabase'
 import { useServerPagination } from '@/composables/useServerPagination'
 import useFormSelectData from '../composables/useFormSelectData'
@@ -29,9 +31,59 @@ const plantaStore = usePlantasStore()
 const loginStore = useLoginStore()
 const { error: notifyError } = useNotifications()
 
-const { isVisualizador, canWrite, seeAllZones } = usePermissions()
+const { isVisualizador, isAdmin, isGestor, canWrite, seeAllZones } = usePermissions()
 const canEditAnaliticas = canWrite
 const canDeleteAnaliticas = canWrite
+// «Datos para SINAC»: preparación de lo que se declara al regulador.
+const puedePrepararSinac = computed(() => isAdmin.value || isGestor.value)
+
+const datosSinacAbierto = ref(false)
+const analiticaSinac = ref(null)
+
+const {
+  cargar: cargarEstadoSinac,
+  estadoDe: estadoSinacDe
+} = useDatosSinacEstado()
+
+const abrirDatosSinac = (analitica) => {
+  if (!puedePrepararSinac.value || !analitica?.id) return
+  analiticaSinac.value = analitica
+  datosSinacAbierto.value = true
+}
+
+const cerrarDatosSinac = () => {
+  datosSinacAbierto.value = false
+  analiticaSinac.value = null
+}
+
+const alGuardarDatosSinac = async () => {
+  await cargarEstadoSinac(filteredAnalitics.value.map((a) => a.id))
+}
+
+const TONOS_SINAC = {
+  listo: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+  desfasada: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
+  borrador: 'bg-gray-200 text-gray-600 dark:bg-slate-600 dark:text-gray-300',
+  anulada: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300'
+}
+
+const etiquetaSinac = (estado) => {
+  if (!estado) return null
+  if (estado.desfasada) return 'SINAC · desfasada'
+  if (estado.lista_para_exportar) return 'SINAC · listo'
+  if (estado.en_borrador) return 'SINAC · borrador'
+  if (estado.anulada) return 'SINAC · anulada'
+  return 'SINAC'
+}
+
+const tonoSinac = (estado) => {
+  if (!estado) return ''
+  if (estado.desfasada) return TONOS_SINAC.desfasada
+  if (estado.lista_para_exportar) return TONOS_SINAC.listo
+  if (estado.en_borrador) return TONOS_SINAC.borrador
+  if (estado.anulada) return TONOS_SINAC.anulada
+  return TONOS_SINAC.borrador
+}
 
 const ORGANOLEPTIC_CORRECT = 1
 
@@ -308,6 +360,16 @@ const getTipoAnalitica = (id) => {
 // El filtrado "fuera de rango" ahora es server-side, así que la tabla muestra
 // siempre el conjunto paginado tal cual viene del servidor.
 const filteredAnalitics = computed(() => analitics.value)
+
+// Distintivo SINAC de la página actual (consulta barata; se refresca al paginar).
+watch(
+  () => filteredAnalitics.value.map((a) => a.id).join(','),
+  () => {
+    if (!puedePrepararSinac.value) return
+    cargarEstadoSinac(filteredAnalitics.value.map((a) => a.id))
+  },
+  { immediate: true }
+)
 
 const allRowsChecked = computed(() => {
   return filteredAnalitics.value.length > 0 &&
@@ -639,6 +701,13 @@ onMounted(async () => {
     />
   </CardBoxModal>
 
+  <DatosSinacPanel
+    v-if="puedePrepararSinac"
+    v-model="datosSinacAbierto"
+    :analitica="analiticaSinac"
+    @saved="alGuardarDatosSinac"
+  />
+
   <!-- Controles superiores -->
   <div class="mb-4">
     <div class="flex flex-wrap justify-between items-center gap-y-2 mb-4">
@@ -871,7 +940,21 @@ onMounted(async () => {
               {{ getNameOperario(analitica) }}
             </td>
             <td data-label="Tipo Analítica" class="lg:w-32">
-              {{ getTipoAnalitica(analitica.type) }}
+              <div class="flex flex-col items-start gap-1">
+                <span>{{ getTipoAnalitica(analitica.type) }}</span>
+                <button
+                  v-if="puedePrepararSinac && estadoSinacDe(analitica.id)"
+                  type="button"
+                  :class="[
+                    'text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap',
+                    tonoSinac(estadoSinacDe(analitica.id))
+                  ]"
+                  :title="'Datos preparados para SINAC (abrir panel)'"
+                  @click="abrirDatosSinac(analitica)"
+                >
+                  {{ etiquetaSinac(estadoSinacDe(analitica.id)) }}
+                </button>
+              </div>
             </td>
 
             <td class="text-right w-10">
@@ -892,7 +975,16 @@ onMounted(async () => {
                   <span class="text-xs font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
                     Parámetros analíticos
                   </span>
-                  <BaseButtons v-if="canEditAnaliticas || canDeleteAnaliticas">
+                  <BaseButtons v-if="puedePrepararSinac || canEditAnaliticas || canDeleteAnaliticas">
+                    <BaseButton
+                      v-if="puedePrepararSinac"
+                      color="whiteDark"
+                      :icon="mdiClipboardEditOutline"
+                      small
+                      :disabled="loading"
+                      title="Datos para SINAC"
+                      @click="abrirDatosSinac(analitica)"
+                    />
                     <BaseButton
                       v-if="canEditAnaliticas"
                       color="info"

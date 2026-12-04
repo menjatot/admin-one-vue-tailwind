@@ -3,13 +3,46 @@ import { logAudit } from './auditLog'
 
 export const BUCKET_XML_SINAC = 'xml-sinac'
 
+/** Máximo de filas por INSERT (PostgREST corta antes en lotes muy grandes). */
+const TROZO_DETALLE = 200
+
+/**
+ * Traza por analítica de lo que salió en el XML (`xml_sinac_analiticas`):
+ * valores enviados, si venían de una preparación y hash del fichero. Es un
+ * hecho histórico: no se reescribe.
+ */
+const registrarDetalleEnvio = async (xmlId, analiticas = []) => {
+  const filas = (analiticas ?? []).filter(
+    (fila) => fila?.analitica_fk != null && fila?.cod_muestra_lab
+  )
+  if (filas.length === 0) return 0
+
+  for (let i = 0; i < filas.length; i += TROZO_DETALLE) {
+    const bloque = filas.slice(i, i + TROZO_DETALLE).map((fila) => ({
+      xml_id: xmlId,
+      analitica_fk: fila.analitica_fk,
+      preparacion_id: fila.preparacion_id ?? null,
+      cod_muestra_lab: fila.cod_muestra_lab,
+      valores_enviados: fila.valores_enviados ?? {},
+      adaptada: Boolean(fila.adaptada),
+      hash_xml: fila.hash_xml ?? null
+    }))
+
+    const { error } = await supabase.from('xml_sinac_analiticas').insert(bloque)
+    if (error) throw error
+  }
+
+  return filas.length
+}
+
 /**
  * Registra un XML generado en el control SINAC: cabecera (xml_sinac),
- * desglose por zona (xml_sinac_zonas) y, si se pasa, el propio fichero en
- * Storage (bucket `xml-sinac`). Si el fichero no se puede subir, el registro
+ * desglose por zona (xml_sinac_zonas), traza por analítica
+ * (xml_sinac_analiticas) y, si se pasa, el propio fichero en Storage
+ * (bucket `xml-sinac`). Si el fichero no se puede subir, el registro
  * se mantiene (sin re-descarga) y solo se avisa por consola.
  */
-export const registrarXmlSinac = async ({ nombreFichero, resumen, tecnico, xmlBlob } = {}) => {
+export const registrarXmlSinac = async ({ nombreFichero, resumen, tecnico, xmlBlob, analiticas } = {}) => {
   assertAuthenticated('registrar XML SINAC')
 
   const { data, error } = await supabase
@@ -44,6 +77,9 @@ export const registrarXmlSinac = async ({ nombreFichero, resumen, tecnico, xmlBl
     if (errZonas) throw errZonas
   }
 
+  const registradas = await registrarDetalleEnvio(data.id, analiticas)
+  data.analiticas_registradas = registradas
+
   if (xmlBlob) {
     try {
       const path = `${data.id}/${nombreFichero}`
@@ -67,7 +103,9 @@ export const registrarXmlSinac = async ({ nombreFichero, resumen, tecnico, xmlBl
   logAudit('CREATE', 'xml_sinac', data.id, null, {
     nombre_fichero: nombreFichero,
     tecnico: tecnico?.email ?? null,
-    num_analiticas: resumen?.num_analiticas ?? 0
+    num_analiticas: resumen?.num_analiticas ?? 0,
+    analiticas_registradas: registradas,
+    adaptadas: (analiticas ?? []).filter((fila) => fila?.adaptada).length
   })
 
   return data

@@ -5,6 +5,14 @@ import AnaliticsTableView from '../AnaliticsTableView.vue'
 
 const getIncorrectas = vi.hoisted(() => vi.fn())
 const exportXMLData = vi.hoisted(() => vi.fn((rows) => `<xml>${rows.map((r) => r.id).join(',')}</xml>`))
+// El generador detallado devuelve el XML + el detalle por analítica
+const exportXMLDataDetallado = vi.hoisted(() =>
+  vi.fn((rows) => ({
+    xml: exportXMLData(rows),
+    detalle: rows.map((r) => ({ id: r.id, cod_muestra_lab: `LAB-${r.id}`, valores: {} }))
+  }))
+)
+const getPreparacionesPorAnalitica = vi.hoisted(() => vi.fn().mockResolvedValue({}))
 const registrarXmlSinac = vi.hoisted(() => vi.fn().mockResolvedValue({}))
 const cargarIncidencias = vi.hoisted(() => vi.fn())
 
@@ -36,8 +44,10 @@ vi.mock('@/composables/useNotifications', () => ({
 }))
 
 vi.mock('@/composables/useUploadFormData', () => ({
-  default: () => ({ exportXMLData })
+  default: () => ({ exportXMLData, exportXMLDataDetallado })
 }))
+
+vi.mock('@/services/datosSinac', () => ({ getPreparacionesPorAnalitica }))
 
 vi.mock('@/services/xmlSinac', () => ({ registrarXmlSinac }))
 
@@ -177,5 +187,43 @@ describe('AnaliticsTableView — XML sin las filas desmarcadas en la revisión',
     expect(exportXMLData).toHaveBeenCalledTimes(1)
     expect(exportXMLData.mock.calls[0][0].map((r) => r.id)).toEqual([2])
     expect(registrarXmlSinac.mock.calls[0][0].resumen.num_analiticas).toBe(1)
+  })
+
+  it('con datos preparados pide confirmación antes de generar y envía los preparados', async () => {
+    globalThis.URL.createObjectURL = vi.fn(() => 'blob:x')
+    globalThis.URL.revokeObjectURL = vi.fn()
+    exportXMLData.mockClear()
+    exportXMLDataDetallado.mockClear()
+    registrarXmlSinac.mockClear()
+    getIncorrectas.mockResolvedValue([])
+    getPreparacionesPorAnalitica.mockResolvedValue({
+      1: { id: 'p-1', estado: 'listo', version: 2, cloro: 0.45, ph: 7.2, motivo_codigo: 'redondeo' }
+    })
+
+    const w = mountView()
+    await flushPromises()
+    await botonXml(w).trigger('click')
+    await flushPromises()
+
+    // Todavía no se ha generado nada: primero se dice qué se va a enviar
+    expect(exportXMLDataDetallado).not.toHaveBeenCalled()
+    expect(w.text()).toContain('Qué se va a enviar a SINAC')
+
+    await w.findAll('button').find((b) => b.text().trim() === 'Descargar XML').trigger('click')
+    await flushPromises()
+
+    expect(exportXMLDataDetallado).toHaveBeenCalledTimes(1)
+    const filas = exportXMLDataDetallado.mock.calls[0][0]
+    expect(filas.find((f) => f.id === 1).cloro).toBe(0.45)
+    expect(filas.find((f) => f.id === 1).sinac.adaptada).toBe(true)
+    // R2 no tiene preparación: sale con su valor medido y sin marca
+    expect(filas.find((f) => f.id === 2).sinac).toBeNull()
+
+    // La traza de lo enviado llega al registro del XML
+    const enviadas = registrarXmlSinac.mock.calls[0][0].analiticas
+    expect(enviadas.find((d) => d.analitica_fk === 1)).toMatchObject({
+      preparacion_id: 'p-1',
+      adaptada: true
+    })
   })
 })
