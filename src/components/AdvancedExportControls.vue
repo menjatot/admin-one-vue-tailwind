@@ -9,6 +9,8 @@ import { useRevisionIncorrectas } from '@/composables/useRevisionIncorrectas'
 import RevisionIncorrectasModal from './RevisionIncorrectasModal.vue'
 import { filtrarExcluidas } from '@/helpers/revisionExport'
 import { CATALUNA_COMUNIDAD_ID } from '@/constants/comunidades'
+import { getPreparacionesPorAnalitica } from '@/services/datosSinac'
+import { prepararEnvioSinac } from '@/helpers/envioSinac'
 
 const props = defineProps({
   selectedRows: {
@@ -202,6 +204,38 @@ const getAnaliticasParaExportar = (excluidas = []) => {
   return { analiticas: [...seleccion], minDate, maxDate };
 };
 
+// Banda obligatoria en PDF/Excel cuando el documento lleva datos preparados:
+// quien lo lea tiene que saber, sin buscarlo, que no son los valores medidos.
+const BANDA_SINAC = 'DOCUMENTO CON DATOS ADAPTADOS PARA SINAC — no reflejan los valores medidos';
+
+// Sustituye los valores medidos por los preparados ANTES de pintar el informe,
+// para que PDF y Excel enseñen exactamente lo mismo que se manda en el XML.
+// Devuelve null si hay que abortar (preparación desfasada o error de lectura).
+const conDatosPreparados = async (analiticas) => {
+  let indice
+  try {
+    indice = await getPreparacionesPorAnalitica(analiticas.map((a) => a.id))
+  } catch (e) {
+    notifyError(
+      'No se han podido leer los datos preparados para SINAC. Se ha cancelado la exportación para no generar un informe con valores a medias.',
+      { title: 'Datos preparados no disponibles', life: 8000 }
+    )
+    return null
+  }
+
+  const envio = prepararEnvioSinac(analiticas, indice)
+  if (envio.bloqueadas.length > 0) {
+    const nombres = envio.bloqueadas.map((b) => b.nombre ?? b.id).join(', ')
+    notifyError(
+      `Estas analíticas tienen una preparación hecha sobre valores que ya han cambiado: ${nombres}. Revísalas en el panel de preparación antes de exportar.`,
+      { title: 'Preparación desfasada', life: 10000 }
+    )
+    return null
+  }
+
+  return envio
+};
+
 // ...existing code...
 
 const handlePrintHTML = async (saltarRevision = false, excluidas = []) => {
@@ -231,6 +265,19 @@ const handlePrintHTML = async (saltarRevision = false, excluidas = []) => {
 
   exporting.value = true
   try {
+    let { analiticas, minDate, maxDate } = exportData;
+
+    // Antes de nada: el informe se pinta con los valores que se van a comunicar,
+    // no con los medidos. Así la revisión de incorrectas también juzga lo que sale.
+    const envioSinac = await conDatosPreparados(analiticas)
+    if (!envioSinac) {
+      if (printWindow && !printWindow.closed) printWindow.close()
+      return
+    }
+    analiticas = envioSinac.filas
+    const hayDatosAdaptados = envioSinac.hayPreparadas
+    exportData.analiticas = analiticas
+
     // Revisión previa: pantalla de incorrectas para poder corregirlas antes de exportar
     if (saltarRevision !== true) {
       const incorrectas = await getIncorrectas(exportData.analiticas)
@@ -256,8 +303,6 @@ const handlePrintHTML = async (saltarRevision = false, excluidas = []) => {
     if (props.onBeforeExport) {
       await props.onBeforeExport()
     }
-
-    let { analiticas, minDate, maxDate } = exportData;
 
   analiticas = [...analiticas].sort((a, b) => {
     if (a.punto_muestreo_fk !== b.punto_muestreo_fk) {
@@ -336,6 +381,7 @@ const handlePrintHTML = async (saltarRevision = false, excluidas = []) => {
           .header-text { text-align: right; flex-grow: 1; }
           .company-name-html { font-size: 20px; font-weight: bold; color: #00447C; margin-bottom: 5px; }
           .report-title-html { font-size: 16px; }
+          .banda-sinac { margin: 0 0 16px; padding: 10px 14px; background: #fff4e5; border: 2px solid #b45309; color: #7c2d12; font-weight: bold; font-size: 13px; text-align: center; letter-spacing: 0.02em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
           table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 10px; }
           th, td { border: 1px solid #ddd; padding: 6px; text-align: left; }
           th { background-color: #00447C; color: white; }
@@ -372,6 +418,8 @@ const handlePrintHTML = async (saltarRevision = false, excluidas = []) => {
             <div class="report-title-html">${tituloInforme}</div>
           </div>
         </div>
+
+        ${hayDatosAdaptados ? `<div class="banda-sinac">${BANDA_SINAC}</div>` : ''}
 
         <div class="no-print controls-panel">
           <label class="group-check-label">
@@ -529,6 +577,14 @@ const handleExportExcel = async (saltarRevision = false, excluidas = []) => {
     const exportData = getAnaliticasParaExportar(excluidas);
     if (!exportData) return;
 
+    // El Excel enseña lo mismo que el XML y el PDF: primero los preparados
+    let { analiticas, minDate, maxDate } = exportData;
+    const envioSinac = await conDatosPreparados(analiticas)
+    if (!envioSinac) return
+    analiticas = envioSinac.filas
+    const hayDatosAdaptados = envioSinac.hayPreparadas
+    exportData.analiticas = analiticas
+
     // Revisión previa: pantalla de incorrectas para poder corregirlas antes de exportar
     if (saltarRevision !== true) {
       const incorrectas = await getIncorrectas(exportData.analiticas)
@@ -547,8 +603,6 @@ const handleExportExcel = async (saltarRevision = false, excluidas = []) => {
     if (props.onBeforeExport) {
     await props.onBeforeExport()
   }
-
-  let { analiticas, minDate, maxDate } = exportData;
 
   // Ordenar las analíticas de la misma manera que en el PDF
   analiticas = [...analiticas].sort((a, b) => {
@@ -576,6 +630,11 @@ const handleExportExcel = async (saltarRevision = false, excluidas = []) => {
   excelData.push([companyName.value]);
   excelData.push([tituloInforme]);
   excelData.push([]); // Fila vacía para separación
+
+  // La banda va justo debajo del título y antes de la cabecera de la tabla, y
+  // desplaza una fila todo lo que viene detrás (por eso HEADER_ROW, no un 3 fijo).
+  if (hayDatosAdaptados) excelData.push([BANDA_SINAC]);
+  const HEADER_ROW = hayDatosAdaptados ? 4 : 3;
 
   const hasCatalunaExcel = analiticas.some(a => getComunidadFromAnalitica(a) === CATALUNA_COMUNIDAD_ID)
   const hasAluminioExcel = analiticas.some(a => a.aluminio != null)
@@ -726,9 +785,9 @@ const handleExportExcel = async (saltarRevision = false, excluidas = []) => {
     };
   }
 
-  // Estilo para los encabezados (cuarta fila - índice 3)
+  // Estilo para los encabezados (fila variable si hay banda SINAC encima)
   for (let col = range.s.c; col <= range.e.c; col++) {
-    const cellAddress = XLSX.utils.encode_cell({ r: 3, c: col });
+    const cellAddress = XLSX.utils.encode_cell({ r: HEADER_ROW, c: col });
     if (ws[cellAddress]) {
       ws[cellAddress].s = {
         font: { bold: true, color: { rgb: 'FFFFFF' } },
@@ -743,8 +802,22 @@ const handleExportExcel = async (saltarRevision = false, excluidas = []) => {
   ws['!merges'] = [
     { s: { r: 0, c: 0 }, e: { r: 0, c: lastColIndex } }, // Título
     { s: { r: 1, c: 0 }, e: { r: 1, c: lastColIndex } }, // Subtítulo
+    ...(hayDatosAdaptados ? [{ s: { r: 3, c: 0 }, e: { r: 3, c: lastColIndex } }] : []), // Banda SINAC
     ...groupMerges
   ];
+
+  // La banda se pinta en rojo y negrita: en un Excel sin bordes, si no destaca,
+  // el aviso pasa desapercibido y el fichero parece un informe de valores medidos.
+  if (hayDatosAdaptados) {
+    const celdaBanda = XLSX.utils.encode_cell({ r: 3, c: 0 });
+    if (ws[celdaBanda]) {
+      ws[celdaBanda].s = {
+        font: { bold: true, color: { rgb: '9C0006' }, sz: 11 },
+        fill: { patternType: 'solid', fgColor: { rgb: 'FFEB9C' } },
+        alignment: { horizontal: 'center', vertical: 'center', wrapText: true }
+      };
+    }
+  }
 
   // Agregar la hoja al libro
   XLSX.utils.book_append_sheet(wb, ws, 'Analíticas');

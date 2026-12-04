@@ -4,8 +4,13 @@ import * as XLSX from 'xlsx'
 import AdvancedExportControls from '../AdvancedExportControls.vue'
 
 const getIncorrectas = vi.hoisted(() => vi.fn())
+const getPreparacionesSinac = vi.hoisted(() => vi.fn(async () => ({})))
 const writeFileMock = vi.hoisted(() => vi.fn())
 const notifyWarning = vi.hoisted(() => vi.fn())
+
+vi.mock('@/services/datosSinac', () => ({
+  getPreparacionesPorAnalitica: getPreparacionesSinac
+}))
 
 vi.mock('xlsx', async (importOriginal) => {
   const actual = await importOriginal()
@@ -101,6 +106,75 @@ describe('AdvancedExportControls — exclusión de incorrectas en la exportació
 
     const libro = writeFileMock.mock.calls[0][0]
     expect(filasDatosExcel(libro)).toHaveLength(3)
+  })
+
+  it('Excel: con datos preparados usa los preparados y pone la banda de aviso', async () => {
+    writeFileMock.mockClear()
+    getIncorrectas.mockResolvedValue([])
+    getPreparacionesSinac.mockResolvedValueOnce({
+      1: { id: 'p-1', estado: 'listo', version: 2, cloro: 0.45, ph: 7.45, motivo_codigo: 'redondeo' }
+    })
+
+    const w = mountControls()
+    await boton(w, 'Excel').trigger('click')
+    await flushPromises()
+
+    const hoja = writeFileMock.mock.calls[0][0].Sheets['Analíticas']
+    const filas = XLSX.utils.sheet_to_json(hoja, { header: 1 })
+
+    // Fila 3 (debajo del título) es la banda; la cabecera baja a la fila 4
+    expect(String(filas[3][0])).toContain('DOCUMENTO CON DATOS ADAPTADOS PARA SINAC')
+    expect(String(filas[3][0])).toContain('no reflejan los valores medidos')
+
+    const datos = filas.slice(5)
+    expect(datos).toHaveLength(3)
+    // El de la analítica 1 sale con los valores preparados (0.45 y 7.45), no con los medidos (0 y 7)
+    expect(datos.flat()).toContain(0.45)
+    expect(datos.flat()).toContain(7.45)
+  })
+
+  it('Imprimir: con datos preparados el informe lleva la banda visible', async () => {
+    const ventanas = []
+    const open = vi.spyOn(window, 'open').mockImplementation(() => {
+      const win = { closed: false, document: { open: vi.fn(), write: vi.fn(), close: vi.fn() } }
+      win.close = vi.fn(() => { win.closed = true })
+      ventanas.push(win)
+      return win
+    })
+    getIncorrectas.mockResolvedValue([])
+    getPreparacionesSinac.mockResolvedValueOnce({
+      1: { id: 'p-1', estado: 'listo', version: 2, cloro: 0.45, motivo_codigo: 'redondeo' }
+    })
+
+    const w = mountControls()
+    await flushPromises()
+    await boton(w, 'Imprimir').trigger('click')
+    await flushPromises()
+
+    const html = ventanas.at(-1).document.write.mock.calls.at(-1)[0]
+    expect(html).toContain('DOCUMENTO CON DATOS ADAPTADOS PARA SINAC')
+    expect(html).toContain('banda-sinac')
+    open.mockRestore()
+  })
+
+  it('Imprimir: sin datos preparados no aparece la banda', async () => {
+    const ventanas = []
+    const open = vi.spyOn(window, 'open').mockImplementation(() => {
+      const win = { closed: false, document: { open: vi.fn(), write: vi.fn(), close: vi.fn() } }
+      win.close = vi.fn(() => { win.closed = true })
+      ventanas.push(win)
+      return win
+    })
+    getIncorrectas.mockResolvedValue([])
+
+    const w = mountControls()
+    await flushPromises()
+    await boton(w, 'Imprimir').trigger('click')
+    await flushPromises()
+
+    const html = ventanas.at(-1).document.write.mock.calls.at(-1)[0]
+    expect(html).not.toContain('DOCUMENTO CON DATOS ADAPTADOS PARA SINAC')
+    open.mockRestore()
   })
 
   it('Imprimir: cierra la pestaña "Generando informe..." al abrir la revisión y la reabre al confirmar', async () => {
