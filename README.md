@@ -129,6 +129,13 @@ src/
 - `/admin/zonas` - Gestión de zonas
 - `/admin/infraestructuras` - Gestión de infraestructuras
 - `/admin/puntosMuestreo` - Gestión de puntos de muestreo
+- `/controlSinac` - Control de XML enviados a SINAC
+
+## 🧪 Datos para SINAC
+
+Adaptación de valores por analítica para el regulador sin tocar los resultados
+originales: preparación versionada, export XML/PDF/Excel con marca de datos no
+reales y control de lo enviado. Ver [docs/SINAC.md](docs/SINAC.md).
 
 ## 🎨 Personalización
 
