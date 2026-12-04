@@ -1,5 +1,4 @@
 import { createClient } from "@supabase/supabase-js";
-import { logAudit } from './auditLog'
 import { toNumberOrNull } from '@/helpers/analiticaPayload'
 // import {corsHeaders} from '../helpers/cors'
 
@@ -133,33 +132,19 @@ export const searchZonasOperarios = async (id) => {
 export const deleteAnalitica = async (id) => {
   assertAnaliticaMutationPermission('borrar')
 
-  // Fetch before state
-  const { data: beforeData } = await supabase
-    .from('analiticas')
-    .select('*')
-    .eq('id', id)
-    .single()
-
+  // La auditoría la escribe el trigger de la BD (analiticas_auditar_cambio_trg):
+  // captura INSERT/UPDATE/DELETE con la fila completa y el usuario de la petición.
   const { error } = await supabase
       .from('analiticas')
       .delete()
       .eq('id', id)
 
   if (error) throw error
-
-  logAudit('DELETE', 'analiticas', id, beforeData, null)
 }
 
 export const updateAnaliticabyId = async (id, data) => {
   try {
     assertAnaliticaMutationPermission('editar')
-
-    // Fetch before state
-    const { data: beforeData } = await supabase
-      .from('analiticas')
-      .select('*')
-      .eq('id', id)
-      .single()
 
     console.log('updateAnaliticabyId: ',id, data);
     // Limpiar datos antes de actualizar
@@ -187,8 +172,6 @@ export const updateAnaliticabyId = async (id, data) => {
       .select()
 
     if (error) throw error
-
-    logAudit('UPDATE', 'analiticas', id, beforeData, updateData?.[0])
 
     return updateData
   } catch (error) {

@@ -1,5 +1,4 @@
 import { supabase, assertAuthenticated } from './supabase'
-import { logAudit } from './auditLog'
 
 const PAGE_SIZE = 1000
 
@@ -208,9 +207,8 @@ export const getAnaliticasFiltered = async (options = {}) => {
 
 export const setAnaliticas = async(analitica) => {
   assertAuthenticated('crear analíticas')
+  // Auditoría: la escribe el trigger de la BD (analiticas_auditar_cambio_trg).
   const { data } = await supabase.from('analiticas').insert(analitica).select()
-
-  logAudit('CREATE', 'analiticas', data?.[0]?.id, null, data?.[0])
 
   return data
 }

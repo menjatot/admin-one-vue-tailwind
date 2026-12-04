@@ -384,38 +384,53 @@ create trigger analiticas_sinac_deriva_trg
   for each row execute function public.analiticas_sinac_deriva();
 
 -- 4.6 Auditoría del original: quién editó qué, aunque no haya preparación.
+-- Fuente ÚNICA de auditoría de `analiticas`: la app ya no llama a logAudit para
+-- esta tabla (lo hacía solo en un camino de código y podía fallar en silencio).
+-- Cubre INSERT/UPDATE/DELETE y todas las columnas; el no-op no genera fila.
 create or replace function public.analiticas_auditar_cambio()
 returns trigger
 language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
+declare
+  v_accion  text;
+  v_id      bigint;
+  v_antes   jsonb;
+  v_despues jsonb;
 begin
-  if new.cloro           is not distinct from old.cloro
- and new.cloro_combinado is not distinct from old.cloro_combinado
- and new.ph              is not distinct from old.ph
- and new.turbidez        is not distinct from old.turbidez
- and new.color           is not distinct from old.color
- and new.olor            is not distinct from old.olor
- and new.sabor           is not distinct from old.sabor then
-    return null;
+  if tg_op = 'DELETE' then
+    v_accion  := 'DELETE';
+    v_id      := old.id;
+    v_antes   := to_jsonb(old) - 'created_at';
+  elsif tg_op = 'INSERT' then
+    v_accion  := 'CREATE';
+    v_id      := new.id;
+    v_despues := to_jsonb(new) - 'created_at';
+  else
+    v_accion  := 'UPDATE';
+    v_id      := new.id;
+    v_antes   := to_jsonb(old) - 'created_at';
+    v_despues := to_jsonb(new) - 'created_at';
+    if v_antes is not distinct from v_despues then
+      return null;
+    end if;
   end if;
 
   insert into public.audit_log (user_id, user_name, action, entity, record_id, before_values, after_values)
   values (
     coalesce(public.sinac_header('x-user-email'), 'desconocido'),
     coalesce(public.sinac_header('x-user-name'), 'Desconocido'),
-    'UPDATE', 'analiticas', new.id,
-    to_jsonb(old) - 'created_at',
-    to_jsonb(new) - 'created_at'
+    v_accion, 'analiticas', v_id, v_antes, v_despues
   );
+
   return null;
 end;
 $$;
 
 drop trigger if exists analiticas_auditar_cambio_trg on public.analiticas;
 create trigger analiticas_auditar_cambio_trg
-  after update of cloro, cloro_combinado, ph, turbidez, color, olor, sabor
+  after insert or update or delete
   on public.analiticas
   for each row execute function public.analiticas_auditar_cambio();
 
