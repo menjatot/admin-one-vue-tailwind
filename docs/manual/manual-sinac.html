@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Manual de usuario — Datos para SINAC</title>
+<style>
+  :root{
+    --tinta:#12212e; --tinta2:#3d5468; --suave:#6b8296;
+    --marino:#0b3d5c; --marino2:#14567f; --agua:#1f8a9c;
+    --ambar:#b45309; --ambarBg:#fff4e5;
+    --rojo:#9f2d20; --rojoBg:#fdecea;
+    --verde:#1d6b4f; --verdeBg:#eaf6f0;
+    --gris:#f4f7f9; --linea:#dbe5ec;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+    color:var(--tinta); font-size:10.2pt; line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+  }
+  .doc{width:980px;margin:0 auto;padding:0 0 40px}
+
+  /* ---------- portada ---------- */
+  .cover{
+    margin:0 0 26px; padding:26mm 18mm 16mm; color:#fff;
+    background:linear-gradient(150deg,#082c43 0%,#0b3d5c 45%,#14567f 78%,#1f8a9c 100%);
+    border-radius:0 0 4px 4px;
+  }
+  .cover .eyebrow{font-size:8.6pt;letter-spacing:.22em;text-transform:uppercase;color:#a8d4e0;margin:0 0 14mm}
+  .cover h1{font-size:30pt;line-height:1.12;margin:0 0 6mm;font-weight:700;letter-spacing:-.01em}
+  .cover h1 span{display:block;font-size:15pt;font-weight:400;color:#cfe6ee;margin-top:4mm;letter-spacing:0}
+  .cover .lead{font-size:11pt;color:#e6f2f6;max-width:150mm;margin:0 0 16mm}
+  .cover .meta{display:grid;grid-template-columns:1fr 1fr 1.5fr 1fr;gap:6mm;border-top:1px solid rgba(255,255,255,.25);padding-top:6mm;font-size:8.8pt;color:#cfe6ee}
+  .cover .meta b{display:block;color:#fff;font-size:10pt;font-weight:600;margin-top:1mm}
+
+  /* ---------- estructura ---------- */
+  h2{
+    font-size:15pt;line-height:1.25;margin:9mm 0 3mm;color:var(--marino);
+    padding-left:4mm;border-left:3px solid var(--agua);break-after:avoid;
+  }
+  h2 .num{color:var(--agua);font-weight:700;margin-right:2mm}
+  h3{font-size:10.8pt;margin:5mm 0 1.5mm;color:var(--marino2);break-after:avoid}
+  p{margin:0 0 2.6mm}
+  ul,ol{margin:0 0 3mm;padding-left:5.2mm}
+  li{margin-bottom:1.4mm}
+  strong{color:#0a1a26}
+  code{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:8.9pt;background:#eef3f7;padding:.4mm 1.2mm;border-radius:2px}
+  .lead-in{color:var(--tinta2)}
+
+  /* ---------- cajas ---------- */
+  .box{border-radius:3px;padding:3.4mm 4mm;margin:3mm 0;font-size:9.4pt;break-inside:avoid}
+  .box p:last-child{margin-bottom:0}
+  .box .t{font-weight:700;font-size:8.8pt;letter-spacing:.08em;text-transform:uppercase;margin:0 0 1.2mm}
+  .box.info{background:var(--gris);border-left:3px solid var(--marino2)}
+  .box.info .t{color:var(--marino2)}
+  .box.warn{background:var(--ambarBg);border-left:3px solid var(--ambar);color:#5c3410}
+  .box.warn .t{color:var(--ambar)}
+  .box.danger{background:var(--rojoBg);border-left:3px solid var(--rojo);color:#5e1a12}
+  .box.danger .t{color:var(--rojo)}
+  .box.ok{background:var(--verdeBg);border-left:3px solid var(--verde);color:#154c39}
+  .box.ok .t{color:var(--verde)}
+
+  /* ---------- tablas ---------- */
+  table{width:100%;border-collapse:collapse;margin:2.5mm 0 4mm;font-size:9.1pt}
+  thead th{
+    background:var(--marino);color:#fff;text-align:left;font-weight:600;
+    padding:2.2mm 2.6mm;font-size:8.6pt;letter-spacing:.02em;white-space:nowrap;
+  }
+  tbody td{padding:2.1mm 2.6mm;border-bottom:.6px solid var(--linea);vertical-align:top}
+  tbody tr:nth-child(even) td{background:#fafcfd}
+  td.c,th.c{text-align:center}
+  td.nowrap{white-space:nowrap}
+  .keep{break-inside:avoid}
+
+  /* ---------- pasos ---------- */
+  .steps{counter-reset:s;margin:3mm 0 4mm}
+  .step{display:grid;grid-template-columns:7.2mm 1fr;column-gap:3.8mm;margin-bottom:4mm;break-inside:avoid;align-items:start}
+  .step:before{
+    counter-increment:s;content:counter(s);
+    grid-column:1;grid-row:1/span 2;
+    width:7.2mm;height:7.2mm;border-radius:50%;
+    background:var(--marino);color:#fff;font-size:9pt;font-weight:700;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .step h4{grid-column:2;margin:0 0 1mm;font-size:10pt;color:var(--marino)}
+  .step p{grid-column:2;margin:0 0 1mm;font-size:9.5pt;color:var(--tinta2)}
+
+  /* ---------- diagrama ---------- */
+  figure{margin:4mm 0;break-inside:avoid}
+  figcaption{font-size:8.6pt;color:var(--suave);margin-top:1.5mm}
+  .flow{display:flex;align-items:stretch;gap:2.5mm}
+  .node{
+    flex:1;border:1px solid var(--linea);border-radius:3px;padding:3mm;font-size:8.7pt;
+    background:#fff;position:relative;
+  }
+  .node b{display:block;font-size:9.2pt;color:var(--marino);margin-bottom:1mm}
+  .node small{color:var(--suave);line-height:1.35;display:block}
+  .node.intacta{border-color:#9fc3d4;background:#f2f9fb}
+  .node.nueva{border-color:var(--agua);background:#eefafb}
+  .node.out{border-color:#c9d6df;background:var(--gris)}
+  .arrow{display:flex;align-items:center;color:var(--agua);font-size:13pt;font-weight:700}
+
+  /* ---------- tarjetas de estado ---------- */
+  .chips{display:flex;gap:2mm;margin:2mm 0 3mm;flex-wrap:wrap}
+  .chip{font-size:8.4pt;font-weight:700;padding:1.2mm 2.6mm;border-radius:20px;letter-spacing:.03em}
+  .chip.b{background:#e3ecf3;color:#31536b}
+  .chip.l{background:#e2f3e9;color:var(--verde)}
+  .chip.d{background:#fbe3e0;color:var(--rojo)}
+  .chip.a{background:#e9edf0;color:#5d6d79}
+
+  .toc{background:var(--gris);padding:4mm 5mm;border-radius:3px;font-size:9.3pt;break-inside:avoid}
+  .toc ol{margin:0;padding-left:5mm;columns:2;column-gap:10mm}
+  .toc li{margin-bottom:1.2mm;color:var(--tinta2)}
+
+  .qa dt{font-weight:700;color:var(--marino);margin-top:3mm;font-size:9.6pt}
+  .qa dd{margin:.8mm 0 0 0;color:var(--tinta2);font-size:9.4pt}
+
+  .firma{margin-top:8mm;border-top:.6px solid var(--linea);padding-top:3mm;font-size:8.4pt;color:var(--suave)}
+
+  @media print{
+    body{background:#fff}
+    .doc{width:auto;margin:0;padding:0}
+    .page-break{break-before:page}
+    h2{break-before:auto}
+    figure,.box,.toc,.step,table{break-inside:avoid}
+    thead{display:table-header-group}
+    tr{break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<div class="doc">
+
+<!-- ============ PORTADA ============ -->
+<section class="cover">
+  <p class="eyebrow">AQLARA · Ciclo Integral del Agua · Oficina Técnica</p>
+  <h1>SINAC: qué se comunica y cómo<span>Manual de usuario de la capa «Datos para SINAC»</span></h1>
+  <p class="lead">Cómo preparar los valores que van al boletín del regulador sin tocar la analítica original,
+     cómo exportarlos y cómo dejar constancia de lo enviado.</p>
+  <div class="meta">
+    <div><b>Versión 1.0</b>Diciembre 2026</div>
+    <div><b>Para</b>Perfiles admin y gestor</div>
+    <div><b>Ámbito</b>App interna · /analiticas y /controlSinac</div>
+    <div><b>Autor</b>Departamento OTyT</div>
+  </div>
+</section>
+
+<div class="toc">
+  <ol>
+    <li>Qué problema resuelve</li>
+    <li>Cómo está montado</li>
+    <li>Antes de empezar</li>
+    <li>Preparar una analítica, paso a paso</li>
+    <li>Los cuatro estados de una preparación</li>
+    <li>Exportar: XML, PDF y Excel</li>
+    <li>Control de envíos</li>
+    <li>La tabla de analíticas no cambia</li>
+    <li>Problemas frecuentes</li>
+    <li>Límites y tareas pendientes</li>
+  </ol>
+</div>
+
+<!-- ============ 1 ============ -->
+<h2><span class="num">1</span>Qué problema resuelve</h2>
+
+<p class="lead-in">Históricamente había dos caminos, y los dos tenían un coste. O se enviaba el valor medido tal cual,
+aunque no fuera el que procedía comunicar, o se corregía el dato en la base de datos. Lo segundo resolvía el envío
+pero destruía la prueba de lo que el laboratorio había medido de verdad.</p>
+
+<p>La capa «Datos para SINAC» añade un paso intermedio: <strong>el resultado medido no se edita nunca</strong>; lo que se
+guarda aparte es la decisión de qué se comunica. Cada decisión es una versión fechada, con autor y motivo, y la
+analítica original queda como estaba.</p>
+
+<div class="keep">
+<p>El cambio, en una tabla:</p>
+<table>
+  <thead><tr><th style="width:26%">Situación</th><th style="width:37%">Antes</th><th style="width:37%">Ahora</th></tr></thead>
+  <tbody>
+    <tr><td>Valor a comunicar distinto del medido</td><td>Se corregía la analítica: se perdía el original</td><td>Se prepara una versión aparte; el original sigue visible</td></tr>
+    <tr><td>Parámetro que no debe ir en el boletín</td><td>Se vaciaba el campo en la base de datos</td><td>Se marca «No comunicar» solo para ese envío</td></tr>
+    <tr><td>Saber qué se envió hace tres meses</td><td>Reconstrucción manual, o nada</td><td>Histórico de versiones y hoja «Trazabilidad SINAC»</td></tr>
+    <tr><td>Quién decidió el ajuste y por qué</td><td>Correo, llamada o memoria</td><td>Autor, fecha y motivo obligatorio en cada versión</td></tr>
+    <tr><td>Avisar de que el dato no es real</td><td>Dependía de que alguien lo recordara</td><td>Banda impresa en PDF y Excel y aviso en el panel</td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="box warn">
+  <p class="t">Regla que no se rompe</p>
+  <p>Un valor adaptado es un dato <strong>no real</strong>: inventado o ajustado a propósito. Por eso la app lo marca en el
+  panel y lo imprime en cada documento que sale de ahí. Si un ajuste no se puede explicar con uno de los motivos del
+  catálogo, no es un ajuste: es un error que hay que corregir en origen.</p>
+</div>
+
+<!-- ============ 2 ============ -->
+<h2><span class="num">2</span>Cómo está montado</h2>
+
+<p>Cuatro piezas, y conviene tener claro qué hace cada una, porque solo una de ellas se toca desde la pantalla:</p>
+
+<figure>
+  <div class="flow">
+    <div class="node intacta"><b>analiticas</b><small>El resultado medido. Solo lectura: se consulta, nunca se modifica.</small></div>
+    <div class="arrow">→</div>
+    <div class="node nueva"><b>analiticas_sinac</b><small>La preparación: una fila por versión, con los siete parámetros, motivo, autor y estado.</small></div>
+    <div class="arrow">→</div>
+    <div class="node out"><b>XML · PDF · Excel</b><small>La salida. El XML viaja al regulador; el PDF y el Excel van marcados.</small></div>
+    <div class="arrow">→</div>
+    <div class="node out"><b>xml_sinac</b><small>Registro de cada fichero generado: quién, cuándo, rango y estado.</small></div>
+  </div>
+  <figcaption>Circuito completo. La preparación se apoya en el original (guarda una copia congelada de sus valores y una huella para detectar cambios) y alimenta las tres salidas.</figcaption>
+</figure>
+
+<p>La <strong>huella</strong> merece una frase: al guardar una preparación se calcula una firma de los siete valores medidos.
+Si más tarde alguien corrige la analítica original, la firma deja de coincidir y la preparación pasa a
+<strong>desfasada</strong>. Es el mecanismo que impide enviar un ajuste calculado sobre un dato que ya no existe.</p>
+
+<div class="box info">
+  <p class="t">Qué NO hace esta capa</p>
+  <p>No recalcula, no valida contra la normativa y no decide si el agua cumple. Solo registra qué se comunica y con qué
+  justificación. Los niveles legales del RD 3/2023 los aplica Calidad; la app únicamente comprueba límites
+  <em>físicos</em> (por ejemplo, pH entre 0 y 14) para cazar un dedazo.</p>
+</div>
+
+<!-- ============ 3 ============ -->
+<h2><span class="num">3</span>Antes de empezar</h2>
+
+<div class="keep">
+<table>
+  <thead><tr><th style="width:30%">Necesitas</th><th>Detalle</th></tr></thead>
+  <tbody>
+    <tr><td>Perfil <strong>admin</strong> o <strong>gestor</strong></td><td>El botón «Datos para SINAC» no aparece para el resto de perfiles. No es una restricción estética: la preparación cambia lo que se declara al regulador.</td></tr>
+    <tr><td>Entrar en <code>/analiticas</code></td><td>Es la pantalla de siempre. La preparación se abre desde la fila, en la columna de acciones.</td></tr>
+    <tr><td>Saber qué analítica y qué parámetro</td><td>El motivo del ajuste se elige antes de guardar y queda escrito; conviene tenerlo decidido.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>El icono de la fila es un <strong>portapapeles con lápiz</strong>. Si la fila ya tiene preparación, el modal se abre
+mostrando la versión vigente y su historial; si no, se abre en blanco con los valores medidos como referencia.</p>
+
+<!-- ============ 4 ============ -->
+<h2><span class="num">4</span>Preparar una analítica, paso a paso</h2>
+
+<div class="steps">
+  <div class="step">
+    <h4>Abre el modal desde la fila</h4>
+    <p>En <code>/analiticas</code>, localiza la analítica y pulsa el icono de portapapeles con lápiz. Arriba aparece una
+    banda ámbar con el aviso <strong>«Datos no reales»</strong>: es el recordatorio de que lo que hagas aquí decide un envío,
+    no lo que se midió.</p>
+  </div>
+
+  <div class="step">
+    <h4>Lee la columna «Medido» y no la toques</h4>
+    <p>Es el valor en gris, el del laboratorio. No es editable y ahí se queda. Sirve de referencia para calcular la
+    diferencia de lo que vas a comunicar.</p>
+  </div>
+
+  <div class="step">
+    <h4>Escribe lo que se va a enviar</h4>
+    <p>En la columna <strong>«A enviar»</strong>, escribe el valor que irá al boletín. Si lo dejas vacío, se comunica el
+    medido tal cual. En cuanto escribes, la columna <strong>Δ</strong> muestra la diferencia y se resalta en ámbar.</p>
+  </div>
+
+  <div class="step">
+    <h4>O marca «No comunicar»</h4>
+    <p>Si ese parámetro no debe viajar en el boletín, activa la casilla: el campo se deshabilita y el XML saldrá sin él.
+    Ojo, no es lo mismo que ponerlo a cero: omitido significa ausente, y el histórico lo cuenta como
+    «no comunicado».</p>
+  </div>
+
+  <div class="step">
+    <h4>Añade una nota por campo si hace falta</h4>
+    <p>Debajo de cada parámetro hay una línea corta (200 caracteres) para explicar <em>ese</em> ajuste concreto. Es
+    opcional y es interna: no se imprime en el XML.</p>
+  </div>
+
+  <div class="step">
+    <h4>Elige el motivo del ajuste</h4>
+    <p>Obligatorio, uno solo por versión, de los siete del catálogo (ver tabla siguiente). El motivo es lo que da
+    sentido al envío: sin él la versión no se guarda.</p>
+  </div>
+
+  <div class="step">
+    <h4>Escribe el detalle si el motivo lo exige</h4>
+    <p>Para «Valor estimado / imputado» y «Otro motivo» el detalle es obligatorio, con un mínimo de 20 caracteres. También
+    se pide cuando ajustas varios parámetros a la vez: si cambias cuatro valores, «error de medición» a secas no
+    explica nada.</p>
+  </div>
+
+  <div class="step">
+    <h4>Guarda</h4>
+    <p><strong>«Guardar borrador»</strong> deja la versión guardada pero no enviable; <strong>«Guardar y marcar listo»</strong>
+    la deja utilizable en el siguiente XML. Si ya existía una versión, el botón dice «Guardar nueva versión» y la anterior
+    queda como <em>sustituida</em> en el historial.</p>
+  </div>
+</div>
+
+<div class="keep">
+<h3>Los siete parámetros</h3>
+<p>Son los únicos que viajan en el boletín, en este orden:</p>
+<table>
+  <thead><tr><th style="width:22%">Parámetro</th><th style="width:14%">Unidad</th><th style="width:20%">Tipo</th><th>Qué tener en cuenta</th></tr></thead>
+  <tbody>
+    <tr><td>Cloro libre</td><td>mg/l</td><td>Numérico</td><td>Decimal. No admite negativos.</td></tr>
+    <tr><td>Cloro combinado</td><td>mg/l</td><td>Numérico</td><td>Decimal. No admite negativos.</td></tr>
+    <tr><td>pH</td><td>—</td><td>Numérico</td><td>Entre 0 y 14; fuera de ahí es un error de tecleo.</td></tr>
+    <tr><td>Turbidez</td><td>UNT</td><td>Numérico</td><td>Decimal. No admite negativos.</td></tr>
+    <tr><td>Color</td><td>—</td><td>Cualitativo</td><td>Solo en analíticas de tipo 29. Se guarda como entero ordinal (1 = correcto).</td></tr>
+    <tr><td>Olor</td><td>—</td><td>Cualitativo</td><td>Solo tipo 29. Mismo criterio ordinal.</td></tr>
+    <tr><td>Sabor</td><td>—</td><td>Cualitativo</td><td>Solo tipo 29. Mismo criterio ordinal.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="keep">
+<h3>Catálogo de motivos</h3>
+<table>
+  <thead><tr><th style="width:34%">Motivo</th><th style="width:18%">¿Detalle?</th><th>Cuándo usarlo</th></tr></thead>
+  <tbody>
+    <tr><td>Error de medición o del equipo</td><td>No</td><td>El instrumento falló o la lectura no es fiable.</td></tr>
+    <tr><td>Muestra mal tomada o contaminada</td><td>No</td><td>El problema está en la toma, no en el análisis.</td></tr>
+    <tr><td>Por debajo del límite de detección</td><td>No</td><td>Se comunica el límite o el valor de consigna.</td></tr>
+    <tr><td>Ajuste de redondeo o unidades</td><td>No</td><td>Conversión de unidades o precisión distinta a la exigida.</td></tr>
+    <tr><td>Valor estimado / imputado</td><td><strong>Sí</strong></td><td>No hay medida y se comunica una estimación. Hay que explicar de dónde sale.</td></tr>
+    <tr><td>Avería, purga, obra o lavado de red</td><td>No</td><td>El valor refleja una situación puntual de la red.</td></tr>
+    <tr><td>Otro motivo</td><td><strong>Sí</strong></td><td>Cualquier caso que no encaje arriba. Exige explicación escrita.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="box info">
+  <p class="t">La nota interna no viaja</p>
+  <p>El campo «Nota interna del ajuste» se guarda con la versión para que quien la revise después entienda la decisión,
+  pero <strong>no aparece en el XML, ni en el PDF, ni en el Excel</strong>. Y por sí sola no permite guardar: si no hay ningún
+  valor ajustado ni omitido, la app responde «No hay nada que preparar» — un boletín idéntico al medido no necesita
+  preparación.</p>
+</div>
+
+<!-- ============ 5 ============ -->
+<h2><span class="num">5</span>Los cuatro estados de una preparación</h2>
+
+<p>En el modal, junto al título, la preparación lleva siempre una etiqueta con su estado. Son cuatro y no significan lo mismo:</p>
+
+<div class="chips">
+  <span class="chip b">BORRADOR</span><span class="chip l">LISTO</span><span class="chip d">DESFASADA</span><span class="chip a">ANULADA</span>
+</div>
+
+<div class="keep">
+<table>
+  <thead><tr><th style="width:16%">Estado</th><th style="width:34%">Qué significa</th><th>Qué puedes hacer</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Borrador</strong></td><td>Guardada, pero no se aplica al XML. Sirve para dejar el trabajo a medias.</td><td>«Marcar listo» cuando esté revisada, o seguir editando y guardar otra versión.</td></tr>
+    <tr><td><strong>Listo</strong></td><td>Es la versión que se aplicará al generar el XML y las exportaciones.</td><td>«Volver a borrador» si hay que retocarla, o «Anular» si no debe usarse.</td></tr>
+    <tr><td><strong>Desfasada</strong></td><td>La analítica original cambió después de preparar. El ajuste se calculó sobre un dato que ya no es el vigente.</td><td>Solo dos salidas: «Reconfirmar» (aceptar la nueva base) o anular la preparación y rehacerla.</td></tr>
+    <tr><td><strong>Anulada</strong></td><td>Se descarta. No se aplica ni se borra: queda en el historial con su autor y su motivo.</td><td>Nada sobre esa versión; si hace falta, se crea una nueva.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="box danger">
+  <p class="t">Si aparece «Desfasada», no lo ignores</p>
+  <p>Mientras esté en ese estado, el XML de ese envío no se genera. Es deliberado: comunica el valor adaptado sobre un
+  original que ha cambiado. Pulsa «Reconfirmar» solo si sigues de acuerdo con el valor ajustado; si el cambio del original
+  altera la conclusión, anula y vuelve a preparar.</p>
+</div>
+
+<p>El <strong>historial</strong> del modal (enlace «Historial» arriba a la derecha) lista todas las versiones con su estado,
+autor y fecha, y marca cuál es la vigente y cuáles están sustituidas. No hay borrado: la versión anulada sigue ahí,
+que es justo lo que hace falta cuando alguien pregunta qué se decidió y cuándo.</p>
+
+<!-- ============ 6 ============ -->
+<h2><span class="num">6</span>Exportar: XML, PDF y Excel</h2>
+
+<h3>El XML que va al regulador</h3>
+<p>Se genera desde la exportación de la tabla de analíticas. El fichero es un <code>BOLETIN_GENERAL</code> con una entrada
+por determinación, y en él solo aparecen los parámetros que tienen valor: los marcados «No comunicar» simplemente no
+están. <strong>No incluye ninguna observación, nota ni comentario</strong> — ni del ajuste ni de nada más. El boletín lleva
+código de parámetro, método de análisis, valor y analista; la justificación del ajuste se queda en la app.</p>
+
+<div class="box warn">
+  <p class="t">Antes de enviar</p>
+  <p>Comprueba que la preparación esté en <strong>Listo</strong> y no en <strong>Desfasada</strong>. Si hay preparaciones en
+  borrador, el XML sale con los valores medidos: la app no envía trabajo a medias.</p>
+</div>
+
+<div class="keep">
+<h3>PDF y Excel</h3>
+<p>Ambos llevan la misma banda impresa arriba, en mayúsculas y con recuadro:</p>
+<p style="text-align:center;background:#fff4e5;border:2px solid #b45309;color:#7c2d12;font-weight:700;padding:2.5mm;font-size:9pt;margin:2mm 0 3mm">
+DOCUMENTO CON DATOS ADAPTADOS PARA SINAC — no reflejan los valores medidos</p>
+<table>
+  <thead><tr><th style="width:24%">Elemento</th><th>Contenido</th></tr></thead>
+  <tbody>
+    <tr><td>Columna «Origen»</td><td>Solo aparece si algo de la selección tiene preparación. Valores: <strong>Medido</strong> (sin tocar), <strong>Adaptado</strong> (valor cambiado), <strong>Preparado</strong> (hay versión pero el valor coincide con el medido).</td></tr>
+    <tr><td>Hoja «Trazabilidad SINAC» (Excel)</td><td>Segunda hoja, solo cuando hay datos preparados. Una fila por parámetro y analítica, con once columnas: analítica, fecha, punto de muestreo, parámetro, valor medido, valor a comunicar, origen, motivo, detalle del motivo, preparación y versión.</td></tr>
+    <tr><td>Si falla la lectura de la preparación</td><td>La exportación se cancela entera. Es preferible no generar nada a generar un informe con la mitad de los valores adaptados y la otra mitad medidos, sin que se note.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<!-- ============ 7 ============ -->
+<h2><span class="num">7</span>Control de envíos</h2>
+
+<p>En <code>/controlSinac</code> está el registro de todo lo que ha salido. Tiene dos bloques.</p>
+
+<h3>Estado por zona de abastecimiento</h3>
+<p>Para cada zona se ve hasta qué fecha se ha cargado correctamente, su estado y el último XML. Arriba, cuatro contadores:
+correctos, con errores, anulados y generados pendientes de envío. Es la vista para responder «¿vamos al día?» sin abrir
+los ficheros.</p>
+
+<h3>Histórico de XMLs</h3>
+<p>Cada fichero generado queda registrado con su identificador, el técnico, la fecha de generación, el rango de fechas
+que cubre, el nombre de fichero, número de zonas, número de analíticas y estado. Puedes filtrar por estado y por técnico,
+descargar de nuevo el XML y ver el desglose por zona de cada envío.</p>
+
+<div class="keep">
+<p><strong>Anular un XML exige motivo</strong>, y no es un formalismo: es lo que después permite explicar por qué un fichero
+dejó de considerarse válido.</p>
+<table>
+  <thead><tr><th style="width:22%">Estado del XML</th><th>Significado</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Generado</strong></td><td>El fichero existe y está pendiente de envío o de confirmación de carga.</td></tr>
+    <tr><td><strong>Correcto</strong></td><td>El regulador lo ha aceptado.</td></tr>
+    <tr><td><strong>Con errores</strong></td><td>Hubo un rechazo o una incidencia que hay que corregir y volver a generar.</td></tr>
+    <tr><td><strong>Anulado</strong></td><td>Descartado a propósito, con motivo escrito (duplicado, rango equivocado, sustituido por una carga posterior…).</td></tr>
+  </tbody>
+</table>
+</div>
+
+<!-- ============ 8 ============ -->
+<h2><span class="num">8</span>La tabla de analíticas no cambia</h2>
+
+<p>En <code>/analiticas</code> se sigue viendo <strong>siempre el valor medido</strong>, el original. El adaptado no sustituye nada
+ahí: aparece en el modal de preparación (columnas «A enviar» y Δ), en el XML y en los documentos exportados.</p>
+
+<p>No es un descuido. La fila de la tabla es la prueba de lo que midió el laboratorio; si mostrara lo adaptado, el original
+dejaría de ser consultable y no habría forma de demostrar que hubo un ajuste. Además, quien revisa analíticas a diario debe
+ver el dato de campo, no una decisión de envío tomada por otra persona. Lo que se comunica al regulador es un acto
+consciente: abrir el modal, elegir motivo y marcar listo.</p>
+
+<!-- ============ 9 ============ -->
+<h2><span class="num">9</span>Problemas frecuentes</h2>
+
+<dl class="qa">
+  <dt>No veo el icono «Datos para SINAC»</dt>
+  <dd>Tu perfil no es admin ni gestor. Pídeselo a quien gestione los accesos; no hay ajuste de pantalla que lo active.</dd>
+
+  <dt>«No hay nada que preparar»</dt>
+  <dd>No has cambiado ningún valor ni marcado ninguno como «No comunicar». Una nota interna sola no basta: el boletín
+  saldría idéntico al medido y no hay nada que justificar. Ajusta un parámetro o márcalo para no comunicarlo.</dd>
+
+  <dt>Me pide detalle del motivo y no sé qué escribir</dt>
+  <dd>Es obligatorio con «Valor estimado» y «Otro motivo», y cuando tocas varios parámetros a la vez. Escribe de dónde
+  sale el valor o qué incidencia lo provoca, con datos concretos (fecha de la avería, motivo de la purga). Mínimo 20
+  caracteres.</dd>
+
+  <dt>La preparación está «Desfasada» y no me deja generar el XML</dt>
+  <dd>La analítica original cambió después de preparar. Abre el modal: verás el aviso y el botón «Reconfirmar». Úsalo si
+  el valor ajustado sigue siendo válido con la nueva base; si no, anula y vuelve a preparar.</dd>
+
+  <dt>He guardado dos veces y ahora hay dos versiones</dt>
+  <dd>Es lo esperado: cada guardado crea una versión nueva y la anterior queda «sustituida». La vigente es la última. El
+  historial conserva ambas, con autor y fecha.</dd>
+
+  <dt>El XML no lleva el parámetro que marqué</dt>
+  <dd>Es correcto si marcaste «No comunicar»: omitido no es cero, es ausencia. Si querías enviar un cero, escribe
+  <code>0</code> en «A enviar» en lugar de marcar la casilla.</dd>
+
+  <dt>Quiero deshacer un ajuste</dt>
+  <dd>Anula la preparación y, si hace falta, crea una nueva sin cambios. No se borra nada: la anulada queda en el
+  historial con su motivo, que es precisamente lo que hay que poder demostrar.</dd>
+
+  <dt>El PDF sale sin la banda ámbar</dt>
+  <dd>La banda aparece cuando hay algún dato adaptado en la selección. Si no hay ninguno, el informe es de valores medidos
+  y no necesita advertencia.</dd>
+</dl>
+
+<!-- ============ 10 ============ -->
+<h2><span class="num">10</span>Límites y tareas pendientes</h2>
+
+<p>Lo que hay hoy funciona, pero conviene saber qué queda fuera para no dar por cerrado lo que no lo está:</p>
+
+<ul>
+  <li><strong>Los códigos de método y los decimales los tiene que firmar Calidad.</strong> Los códigos de parámetro SINAC,
+  el identificador de método de análisis, el número de decimales y los rangos aceptables están puestos por la aplicación a
+  falta de validación formal contra el boletín oficial. Hasta que Calidad los confirme, el XML es correcto en estructura
+  pero no está homologado.</li>
+  <li><strong>La decisión de qué se comunica sigue siendo humana.</strong> La app no propone valores ni detecta por sí sola
+  cuándo un dato debe ajustarse; solo registra la decisión y evita que se pierda.</li>
+  <li><strong>Pendiente: indicador en la fila.</strong> Hoy, para saber si una analítica tiene preparación, hay que abrir el
+  modal. Está previsto añadir un chip discreto en la propia fila («SINAC · v2 ajustada») que lo muestre de un vistazo y
+  enlace al modal. No está implementado.</li>
+  <li><strong>Pendiente: qué muestra la tabla normal.</strong> Se ha decidido mantener el valor medido (ver apartado 8), pero
+  queda por revisar si conviene alguna señal visual adicional en la tabla cuando exista preparación.</li>
+</ul>
+
+<div class="box ok">
+  <p class="t">En una frase</p>
+  <p>Mide el laboratorio, decide una persona, y la app se encarga de que el original no se pierda, de que el ajuste lleve
+  motivo y autor, y de que todo lo que salga marcado como adaptado lo diga por escrito.</p>
+</div>
+
+<p class="firma">AQLARA · Ciclo Integral del Agua · Departamento de Oficina Técnica y Transformación · Manual de usuario de la capa
+«Datos para SINAC», versión 1.0 (diciembre 2026). Documento interno. La guía técnica de mantenimiento está en
+<code>docs/SINAC.md</code> del repositorio de la aplicación.</p>
+
+</div>
+</body>
+</html>
