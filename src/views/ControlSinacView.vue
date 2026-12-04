@@ -61,6 +61,8 @@ const soloConActividad = ref(false)
 const expandidos = ref([])
 const xmlAAnular = ref(null)
 const modalAnularAbierto = ref(false)
+// Motivo obligatorio: una anulación sin justificar no sirve como trazabilidad.
+const notaAnulacion = ref('')
 
 const usuarioActual = computed(() => (loginStore.userEmail ?? '').toLowerCase())
 
@@ -155,16 +157,21 @@ const accionesDisponibles = (xml) =>
 const marcar = (xml, nuevoEstado) => {
   if (nuevoEstado === 'anulado') {
     xmlAAnular.value = xml
+    notaAnulacion.value = ''
     modalAnularAbierto.value = true
     return
   }
   aplicarEstado(xml, nuevoEstado)
 }
 
-const aplicarEstado = async (xml, nuevoEstado) => {
+const aplicarEstado = async (xml, nuevoEstado, notas) => {
   guardando.value = true
   try {
-    const actualizado = await cambiarEstadoXmlSinac(xml.id, nuevoEstado)
+    const actualizado = await cambiarEstadoXmlSinac(
+      xml.id,
+      nuevoEstado,
+      notas ? { notas } : undefined
+    )
     const idx = xmls.value.findIndex((x) => x.id === xml.id)
     if (idx >= 0) xmls.value[idx] = { ...xmls.value[idx], ...actualizado }
     notifySuccess(`XML marcado como «${ESTADOS[nuevoEstado].label}».`)
@@ -173,6 +180,7 @@ const aplicarEstado = async (xml, nuevoEstado) => {
   } finally {
     guardando.value = false
     xmlAAnular.value = null
+    notaAnulacion.value = ''
     modalAnularAbierto.value = false
   }
 }
@@ -182,7 +190,14 @@ const aplicarEstado = async (xml, nuevoEstado) => {
 const confirmarAnular = async () => {
   const xml = xmlAAnular.value
   if (!xml) return
-  await aplicarEstado(xml, 'anulado')
+  const motivo = notaAnulacion.value.trim()
+  if (!motivo) {
+    notifyError('Indica el motivo de la anulación: queda guardado en el histórico.')
+    // El modal ya se cerró al emitir 'confirm'; se vuelve a abrir para no perder lo escrito.
+    modalAnularAbierto.value = true
+    return
+  }
+  await aplicarEstado(xml, 'anulado', motivo)
 }
 
 const redescargar = async (xml) => {
@@ -420,6 +435,13 @@ const idCorto = (id) => (id ? String(id).slice(0, 8) : '—')
                   <td class="px-5 py-2 whitespace-nowrap">{{ rangoTexto(xml.fecha_desde, xml.fecha_hasta) }}</td>
                   <td class="px-5 py-2">
                     <div class="max-w-[260px] truncate" :title="xml.nombre_fichero">{{ xml.nombre_fichero }}</div>
+                    <div
+                      v-if="xml.notas"
+                      class="max-w-[260px] truncate text-xs text-gray-400"
+                      :title="xml.notas"
+                    >
+                      Motivo: {{ xml.notas }}
+                    </div>
                     <button class="text-xs text-blue-500 hover:underline" @click="toggleExpandido(xml.id)">
                       {{ expandidos.includes(xml.id) ? 'Ocultar zonas' : 'Ver zonas' }}
                     </button>
@@ -504,9 +526,18 @@ const idCorto = (id) => (id ? String(id).slice(0, 8) : '—')
         <p>
           ¿Seguro que quieres anular <b>{{ xmlAAnular?.nombre_fichero }}</b>?
         </p>
-        <p class="text-sm text-gray-500 dark:text-slate-400">
+        <p class="text-sm text-gray-500 dark:text-slate-400 mb-3">
           Se mantendrá en el histórico, pero no contará como carga realizada en el control de zonas.
         </p>
+        <label class="block text-sm font-medium mb-1" for="motivo-anulacion">Motivo de la anulación</label>
+        <textarea
+          id="motivo-anulacion"
+          v-model="notaAnulacion"
+          rows="3"
+          placeholder="Por ejemplo: XML duplicado, rango de fechas equivocado, sustituido por una carga posterior…"
+          class="w-full rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm px-3 py-2"
+        />
+        <p class="text-xs text-gray-400 mt-1">Obligatorio: se guarda junto al XML para poder auditar la anulación.</p>
       </CardBoxModal>
     </SectionMain>
   </LayoutAuthenticated>
