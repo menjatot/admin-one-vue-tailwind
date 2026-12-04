@@ -156,7 +156,8 @@ const routes = [
     meta: {
       title: 'Control SINAC',
       requiresAuth: true,
-      blockedRoles: [1, '1', 10, '10']
+      // Solo Gestor (2) y Administrador (99): lista blanca, no lista negra.
+      allowedRoles: [2, '2', 99, '99']
     },
     path: '/controlSinac',
     name: 'controlSinac',
@@ -308,6 +309,21 @@ router.beforeEach((to, from, next) => {
       });
       next({name: 'Unauthorized'});
       return;
+    }
+
+    // Lista blanca de roles: si la ruta la declara, solo entran esos
+    const allowedRoles = to.meta.allowedRoles;
+    if (allowedRoles) {
+      const rol = String(loginStore.userRole ?? '').trim();
+      const permitido = rol !== '' && allowedRoles.map((r) => String(r).trim()).includes(rol);
+      if (!permitido) {
+        console.warn('Rol sin acceso a esta ruta', {
+          userRole: loginStore.userRole,
+          allowedRoles: allowedRoles
+        });
+        next({name: 'Unauthorized'});
+        return;
+      }
     }
 
     // Renovar sesión en cada navegación autenticada

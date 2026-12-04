@@ -15,10 +15,11 @@ import { useNotifications } from '@/composables/useNotifications'
 import { formatDate } from '@/helpers'
 import { contarEstadosXmlSinac, estadoZonasDesdeXmls, filtrarHistoricoXmlSinac, transicionesEstadoXmlSinac } from '@/helpers/xmlSinacControl'
 import { cambiarEstadoXmlSinac, getXmlSinac, obtenerUrlXmlSinac } from '@/services/xmlSinac'
+import { searchZonasOperarios } from '@/services/supabase'
 
 const plantaStore = usePlantasStore()
 const loginStore = useLoginStore()
-const { isAdmin } = usePermissions()
+const { isAdmin, isGestor } = usePermissions()
 const { success: notifySuccess, error: notifyError } = useNotifications()
 
 const ESTADOS = {
@@ -101,6 +102,7 @@ onMounted(() => {
   // Catálogos que necesita esta pantalla (normalmente ya cargados al entrar)
   if (!plantaStore.getZonas?.length) plantaStore.loadZonas?.()
   if (!plantaStore.getCentrosCoste?.length) plantaStore.loadCentrosCoste?.()
+  cargarZonasPropias()
   cargar()
 })
 
@@ -120,9 +122,37 @@ const fechaHora = (iso) =>
 const rangoTexto = (desde, hasta) =>
   desde && hasta ? `${formatDate(desde)} → ${formatDate(hasta)}` : '—'
 
+// ---------- Alcance por rol ----------
+// Gestor y administrador ven todas las zonas. Cualquier otro rol que llegue a
+// la pantalla queda acotado a sus zonas asignadas (zonas_personal), de modo que
+// un técnico solo ve el estado de las zonas que tiene encomendadas.
+const verTodasLasZonas = computed(() => isAdmin.value || isGestor.value)
+const zonasPropias = ref(null) // null = sin filtro (ve todas)
+
+const cargarZonasPropias = async () => {
+  if (verTodasLasZonas.value) {
+    zonasPropias.value = null
+    return
+  }
+  try {
+    const filas = loginStore.userId ? await searchZonasOperarios(loginStore.userId) : []
+    const ids = (filas?.[0]?.zonas_personal ?? [])
+      .map((z) => z.zonas_abastecimiento?.id)
+      .filter((id) => id != null)
+    zonasPropias.value = new Set(ids)
+  } catch (e) {
+    // Ante la duda, cero zonas: mejor no enseñar de más.
+    zonasPropias.value = new Set()
+  }
+}
+
 // ---------- Estado por zona de abastecimiento ----------
 
-const estadoPorZona = computed(() => estadoZonasDesdeXmls(xmls.value, plantaStore.getZonas ?? []))
+const estadoPorZona = computed(() => {
+  const filas = estadoZonasDesdeXmls(xmls.value, plantaStore.getZonas ?? [])
+  if (!zonasPropias.value) return filas
+  return filas.filter((f) => f.zona_fk != null && zonasPropias.value.has(f.zona_fk))
+})
 
 const zonasFiltradas = computed(() => {
   const q = filtroZona.value.trim().toLowerCase()
@@ -135,16 +165,25 @@ const zonasFiltradas = computed(() => {
 
 // ---------- Histórico ----------
 
-const historicoFiltrado = computed(() =>
-  filtrarHistoricoXmlSinac(xmls.value, {
+const historicoFiltrado = computed(() => {
+  const base = verTodasLasZonas.value
+    ? xmls.value
+    : xmls.value.filter((x) => (x.tecnico_email ?? '').toLowerCase() === usuarioActual.value)
+  return filtrarHistoricoXmlSinac(base, {
     estado: filtroEstado.value,
     tecnico: filtroTecnico.value,
     desde: filtroDesde.value,
     hasta: filtroHasta.value
   })
-)
+})
 
-const contadores = computed(() => contarEstadosXmlSinac(xmls.value))
+const contadores = computed(() =>
+  contarEstadosXmlSinac(
+    verTodasLasZonas.value
+      ? xmls.value
+      : xmls.value.filter((x) => (x.tecnico_email ?? '').toLowerCase() === usuarioActual.value)
+  )
+)
 
 // ---------- Acciones ----------
 
@@ -280,6 +319,9 @@ const idCorto = (id) => (id ? String(id).slice(0, 8) : '—')
             <p class="text-xs text-gray-500 dark:text-slate-400">
               «Cargado correctamente hasta» se calcula con los XML marcados como Correcto (de cualquier técnico).
               Los anulados y con errores no cuentan.
+            </p>
+            <p v-if="!verTodasLasZonas" class="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">
+              Solo se listan tus zonas de abastecimiento asignadas.
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-3">

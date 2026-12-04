@@ -9,6 +9,8 @@ const obtenerUrlXmlSinac = vi.hoisted(() => vi.fn())
 const notifySuccess = vi.hoisted(() => vi.fn())
 const notifyError = vi.hoisted(() => vi.fn())
 const esAdmin = vi.hoisted(() => ({ value: true }))
+const esGestor = vi.hoisted(() => ({ value: false }))
+const searchZonasOperarios = vi.hoisted(() => vi.fn())
 
 vi.mock('@/services/xmlSinac', () => ({
   getXmlSinac,
@@ -16,8 +18,10 @@ vi.mock('@/services/xmlSinac', () => ({
   obtenerUrlXmlSinac
 }))
 
+vi.mock('@/services/supabase', () => ({ searchZonasOperarios }))
+
 vi.mock('@/composables/usePermissions', () => ({
-  usePermissions: () => ({ isAdmin: ref(esAdmin.value) })
+  usePermissions: () => ({ isAdmin: ref(esAdmin.value), isGestor: ref(esGestor.value) })
 }))
 
 vi.mock('@/composables/useNotifications', () => ({
@@ -25,7 +29,7 @@ vi.mock('@/composables/useNotifications', () => ({
 }))
 
 vi.mock('@/stores/login', () => {
-  const estado = { userEmail: 'tecnico@aqlara.com', userRole: '77' }
+  const estado = { userEmail: 'tecnico@aqlara.com', userRole: '77', userId: 42 }
   return { useLoginStore: () => estado, default: () => estado }
 })
 
@@ -113,6 +117,8 @@ describe('ControlSinacView', () => {
     vi.clearAllMocks()
     vi.stubGlobal('localStorage', localStorageFalso)
     esAdmin.value = true
+    esGestor.value = false
+    searchZonasOperarios.mockResolvedValue([])
     cambiarEstadoXmlSinac.mockResolvedValue({ ...XML, estado: 'anulado', notas: 'duplicado' })
     obtenerUrlXmlSinac.mockResolvedValue('https://storage.test/xml')
     almacen.clear()
@@ -172,6 +178,53 @@ describe('ControlSinacView', () => {
     const wrapper = await montar([XML, { ...XML, id: '22222222-2222-2222-2222-222222222222', tecnico_email: 'otro@aqlara.com' }])
 
     expect(wrapper.findAll('button').filter((b) => b.text().trim() === 'Anular')).toHaveLength(1)
+  })
+
+  it('el gestor ve todas las zonas, sin acotar por técnico', async () => {
+    esAdmin.value = false
+    esGestor.value = true
+    searchZonasOperarios.mockResolvedValue([])
+    const wrapper = await montar([XML, { ...XML, id: 'z2', tecnico_email: 'otro@aqlara.com', tecnico_nombre: 'Otro Técnico' }])
+
+    expect(wrapper.text()).toContain('Otro Técnico')
+    expect(searchZonasOperarios).not.toHaveBeenCalled()
+
+    await boton(wrapper, 'Estado por zonas de abastecimiento').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('Solo se listan tus zonas')
+  })
+
+  it('un técnico solo ve sus zonas de abastecimiento y sus XMLs', async () => {
+    esAdmin.value = false
+    esGestor.value = false
+    searchZonasOperarios.mockResolvedValue([
+      { zonas_personal: [{ zonas_abastecimiento: { id: 100 } }] }
+    ])
+    const propio = {
+      ...XML,
+      xml_sinac_zonas: [{ id: 1, zona_fk: 100, zona_nombre: 'ZA Norte', fecha_desde: '2026-11-01', fecha_hasta: '2026-11-30', num_analiticas: 12 }]
+    }
+    const ajeno = {
+      ...XML,
+      id: '22222222-2222-2222-2222-222222222222',
+      tecnico_email: 'otro@aqlara.com',
+      tecnico_nombre: 'Otro Técnico',
+      xml_sinac_zonas: [{ id: 2, zona_fk: 200, zona_nombre: 'ZA Sur', fecha_desde: '2026-11-01', fecha_hasta: '2026-11-30', num_analiticas: 3 }]
+    }
+
+    const wrapper = await montar([propio, ajeno])
+
+    expect(searchZonasOperarios).toHaveBeenCalledWith(42)
+    expect(wrapper.text()).not.toContain('Otro Técnico')
+    expect(wrapper.text()).toContain('Total: 1')
+
+    await boton(wrapper, 'Estado por zonas de abastecimiento').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Solo se listan tus zonas de abastecimiento asignadas.')
+    expect(wrapper.text()).toContain('ZA Norte')
+    expect(wrapper.text()).not.toContain('ZA Sur')
   })
 
   it('no ofrece acciones sobre un XML ya resuelto', async () => {

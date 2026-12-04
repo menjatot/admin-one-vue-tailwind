@@ -19,8 +19,15 @@ const props = defineProps({
 
 const emit = defineEmits(['menu-click'])
 
+const normalizarRol = (rol) => String(rol ?? '').trim()
+
 const isVisible = computed(() => {
-  const currentRole = loginStore.userRole
+  const currentRole = normalizarRol(loginStore.userRole)
+
+  // Lista blanca: el elemento solo se muestra a esos roles.
+  if (props.item.allowedFor !== undefined) {
+    return currentRole !== '' && props.item.allowedFor.map(normalizarRol).includes(currentRole)
+  }
 
   if (props.item.blockedFor !== undefined) {
     if (!currentRole) return false

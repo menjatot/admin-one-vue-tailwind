@@ -28,7 +28,9 @@ export default [
       {
         label: 'Control SINAC',
         to: { name: "controlSinac" },
-        blockedFor: [1, '1', 10, '10']
+        // Solo Gestor (2) y Administrador (99). El técnico (1) y el
+        // visualizador (10) no entran: sus datos siguen en «Analíticas».
+        allowedFor: [2, 99]
       },
       {
         label: 'Mapa',
