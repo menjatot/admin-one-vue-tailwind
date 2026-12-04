@@ -163,6 +163,9 @@ describe('AnaliticsTableView — XML sin las filas desmarcadas en la revisión',
     await flushPromises()
 
     expect(exportXMLData.mock.calls[0][0].map((r) => r.id)).toEqual([1, 2])
+    // El registro del XML es asíncrono (hash + subida): hay que esperarlo aquí,
+    // o su llamada tardía contamina el test siguiente.
+    await vi.waitFor(() => expect(registrarXmlSinac).toHaveBeenCalledTimes(1))
   })
 
   it('con una sola incorrecta, al desmarcarla se exporta el resto de la selección', async () => {

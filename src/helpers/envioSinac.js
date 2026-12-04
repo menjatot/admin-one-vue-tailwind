@@ -66,7 +66,10 @@ export const prepararEnvioSinac = (analiticas = [], preparaciones = {}) => {
     filas,
     bloqueadas,
     resumen,
-    hayPreparadas: resumen.preparadas > 0
+    hayPreparadas: resumen.preparadas > 0,
+    // El aviso «no reflejan los valores medidos» solo es cierto si algún valor
+    // cambió o se dejó de comunicar; una preparación que no toca nada no lo merece.
+    hayAdaptados: resumen.adaptadas > 0 || resumen.omitidos > 0
   }
 }
 

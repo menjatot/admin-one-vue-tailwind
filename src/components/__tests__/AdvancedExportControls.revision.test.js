@@ -131,6 +131,23 @@ describe('AdvancedExportControls — exclusión de incorrectas en la exportació
     // El de la analítica 1 sale con los valores preparados (0.45 y 7.45), no con los medidos (0 y 7)
     expect(datos.flat()).toContain(0.45)
     expect(datos.flat()).toContain(7.45)
+
+    // Columna «Origen»: la preparada se distingue de las medidas
+    const cabecera = filas[4]
+    expect(cabecera[cabecera.length - 1]).toBe('Origen')
+    expect(datos[0][cabecera.length - 1]).toBe('Adaptado')
+    expect(datos[1][cabecera.length - 1]).toBe('Medido')
+
+    // Hoja de trazabilidad: el valor medido y el comunicado, con su motivo
+    const libro = writeFileMock.mock.calls[0][0]
+    expect(libro.SheetNames).toContain('Trazabilidad SINAC')
+    const traza = XLSX.utils.sheet_to_json(libro.Sheets['Trazabilidad SINAC'], { header: 1 })
+    const texto = traza.flat().map((c) => String(c))
+    expect(texto).toContain('Cloro libre')
+    expect(texto).toContain('Ajuste de redondeo o unidades')
+    // Medido 0 frente a comunicado 0.45 conviven en la misma fila
+    const filaCloro = traza.find((f) => f[3] === 'Cloro libre')
+    expect(filaCloro[4]).not.toBe(filaCloro[5])
   })
 
   it('Imprimir: con datos preparados el informe lleva la banda visible', async () => {

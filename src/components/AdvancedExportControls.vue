@@ -11,6 +11,7 @@ import { filtrarExcluidas } from '@/helpers/revisionExport'
 import { CATALUNA_COMUNIDAD_ID } from '@/constants/comunidades'
 import { getPreparacionesPorAnalitica } from '@/services/datosSinac'
 import { prepararEnvioSinac } from '@/helpers/envioSinac'
+import { hojaTrazabilidadSinac } from '@/helpers/trazabilidadSinac'
 
 const props = defineProps({
   selectedRows: {
@@ -275,7 +276,7 @@ const handlePrintHTML = async (saltarRevision = false, excluidas = []) => {
       return
     }
     analiticas = envioSinac.filas
-    const hayDatosAdaptados = envioSinac.hayPreparadas
+    const hayDatosAdaptados = envioSinac.hayAdaptados
     exportData.analiticas = analiticas
 
     // Revisión previa: pantalla de incorrectas para poder corregirlas antes de exportar
@@ -579,10 +580,13 @@ const handleExportExcel = async (saltarRevision = false, excluidas = []) => {
 
     // El Excel enseña lo mismo que el XML y el PDF: primero los preparados
     let { analiticas, minDate, maxDate } = exportData;
+    // Foto de lo medido, para la hoja de trazabilidad (después se sobrescribe)
+    const medidasPorId = new Map(analiticas.map((a) => [String(a.id), a]))
     const envioSinac = await conDatosPreparados(analiticas)
     if (!envioSinac) return
     analiticas = envioSinac.filas
-    const hayDatosAdaptados = envioSinac.hayPreparadas
+    const hayDatosAdaptados = envioSinac.hayAdaptados
+    const conOrigenSinac = envioSinac.hayPreparadas
     exportData.analiticas = analiticas
 
     // Revisión previa: pantalla de incorrectas para poder corregirlas antes de exportar
@@ -665,10 +669,18 @@ const handleExportExcel = async (saltarRevision = false, excluidas = []) => {
     'Consumo (m³/día)',
     'Observaciones'
   )
+  // «Origen» solo tiene sentido si algo de la selección tiene preparación SINAC
+  if (conOrigenSinac) headers.push('Origen')
   excelData.push(headers)
 
   const lastColIndex = headers.length - 1
   const groupMerges = []
+
+  // Etiqueta de la columna «Origen» de una fila
+  const origenDe = (a) => {
+    if (!a.sinac) return 'Medido'
+    return a.sinac.adaptada ? 'Adaptado' : 'Preparado'
+  }
 
   // Construye la fila de datos de una analítica
   const buildExcelRow = (a) => {
@@ -700,6 +712,7 @@ const handleExportExcel = async (saltarRevision = false, excluidas = []) => {
       getM3PerDia(a) != null ? getM3PerDia(a) : '',
       a.observaciones ?? ''
     )
+    if (conOrigenSinac) row.push(origenDe(a))
     return row
   }
 
@@ -764,6 +777,7 @@ const handleExportExcel = async (saltarRevision = false, excluidas = []) => {
     { wch: 16 },  // Consumo m³/día
     { wch: 40 }   // Observaciones
   )
+  if (conOrigenSinac) colWidths.push({ wch: 14 }) // Origen
   ws['!cols'] = colWidths
 
   // Aplicar estilos a las celdas de título y encabezado
@@ -821,6 +835,20 @@ const handleExportExcel = async (saltarRevision = false, excluidas = []) => {
 
   // Agregar la hoja al libro
   XLSX.utils.book_append_sheet(wb, ws, 'Analíticas');
+
+  // Segunda hoja: el detalle auditable de cada valor que no va igual que se midió.
+  // Sin ella, el Excel enseñaría cifras adaptadas sin decir de dónde salen.
+  if (conOrigenSinac) {
+    const aoaTrazabilidad = hojaTrazabilidadSinac(analiticas, medidasPorId, {
+      banda: hayDatosAdaptados ? BANDA_SINAC : ''
+    })
+    const wsTrazabilidad = XLSX.utils.aoa_to_sheet(aoaTrazabilidad)
+    wsTrazabilidad['!cols'] = [
+      { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 20 }, { wch: 14 },
+      { wch: 16 }, { wch: 16 }, { wch: 30 }, { wch: 40 }, { wch: 14 }, { wch: 8 }
+    ]
+    XLSX.utils.book_append_sheet(wb, wsTrazabilidad, 'Trazabilidad SINAC')
+  }
 
   // Generar nombre de archivo
   const nombreZona = selectedZona.value ? `_${getZonaNombre(selectedZona.value).replace(/\s+/g, '_')}` : '';
