@@ -173,8 +173,9 @@ create table if not exists public.analiticas_sinac (
   constraint analiticas_sinac_estado_chk
     check (estado in ('borrador', 'listo', 'aprobado', 'anulado')),
   constraint analiticas_sinac_motivo_chk
-    check (motivo_codigo in ('equipo_descalibrado', 'error_transcripcion',
-                             'incidencia_muestreo', 'valor_estimado', 'otro')),
+    check (motivo_codigo in ('error_medicion', 'muestra_no_valida',
+                             'limite_deteccion', 'redondeo', 'valor_estimado',
+                             'incidencia_red', 'otro')),
   constraint analiticas_sinac_motivo_detalle_chk
     check (motivo_codigo not in ('valor_estimado', 'otro')
            or btrim(coalesce(motivo_detalle, '')) <> ''),
